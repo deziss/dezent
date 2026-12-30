@@ -7,4 +7,5 @@ export * from './library';
 export * from './people';
 export * from './runs';
 export * from './specs';
+export * from './tests';
 export * from './work';

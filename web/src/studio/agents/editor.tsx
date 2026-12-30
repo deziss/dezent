@@ -2,8 +2,8 @@
    changes the same thing. Saved agents are only replaced by what somebody saved after this page was opened when the draft
    has no text of its own in it: otherwise the person is asked, and their text is kept. */
 import { MessageSquareIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useBlocker, useNavigate } from '@tanstack/react-router';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { call, Refused, why } from '@/lib/api';
 import { useAgents, useDo, client } from '@/lib/data';
@@ -11,6 +11,7 @@ import { checkDraft, saveDraft, useAgentParts, useSpec, type Checked, type Doc, 
 import { newChat } from '@/lib/chat';
 import { go } from '@/lib/nav';
 import { Area, Button, Empty, Lines, Page, Pills, Sure } from '@/ui';
+import { LeaveNotice, Notice, useLeaving } from '@/studio/notice';
 import { Figure } from '@/ui/figure';
 import { Form } from './form';
 import { blank, fromRaw, problemsByField, same, tidy, toRaw } from './draft';
@@ -69,6 +70,8 @@ function Editing({ name, saved, parts, served }: Props) {
   const [saving, setSaving] = useState(false);
   const [kept, setKept] = useState<Doc | null>(null);
   const [conflict, setConflict] = useState(false);
+  /** Why the save was refused because a suite has not passed yet: shown, and the suites are where it leads. */
+  const [needsTests, setNeedsTests] = useState<string | null>(null);
 
   const dirty = !same(draft, base.doc) || rawError !== null;
   const summary = base.summary;
@@ -116,13 +119,11 @@ function Editing({ name, saved, parts, served }: Props) {
   }, [draft, name, rawError]);
 
   // Leaving with text that is not saved is asked about, from inside the app and from the browser's own buttons.
-  const dirtyNow = useRef(dirty);
   const latest = useRef(draft);
   useEffect(() => {
-    dirtyNow.current = dirty;
     latest.current = draft;
   });
-  const leaving = useBlocker({ shouldBlockFn: () => dirtyNow.current, enableBeforeUnload: () => dirtyNow.current, withResolver: true });
+  const leaving = useLeaving(dirty);
 
   const save = async () => {
     setSaving(true);
@@ -135,6 +136,7 @@ function Editing({ name, saved, parts, served }: Props) {
       setNote('');
       setKept(null);
       setConflict(false);
+      setNeedsTests(null);
       toast(`Saved. This is version ${fresh.version} and it is used from the next question on.`);
       void client.invalidateQueries({ predicate: q => ['specs', 'spec', 'versions', 'agent-parts'].includes(String(q.queryKey[0])) });
       if (!served) void client.invalidateQueries({ queryKey: ['agents'] });
@@ -143,6 +145,10 @@ function Editing({ name, saved, parts, served }: Props) {
         setConflict(true);
         void client.invalidateQueries({ queryKey: ['spec', name] });
         toast.error('Somebody saved this agent while you were editing. Your text is still here.');
+      } else if (e instanceof Refused && (e.code === 'tests.not_passed' || e.problems.some(p => p.code === 'tests.not_passed'))) {
+        // the server says it either as the refusal or as one of its problems
+        setNeedsTests(e.problems.find(p => p.code === 'tests.not_passed')?.message ?? why(e));
+        setView('try');
       } else toast.error(why(e));
     } finally {
       setSaving(false);
@@ -190,11 +196,15 @@ function Editing({ name, saved, parts, served }: Props) {
           </div>
         </div>
         {fixed && <Notice tone="bad">This agent can only be changed in code: {summary?.fixed}. You can read it here.</Notice>}
-        {leaving.status === 'blocked' && (
+        <LeaveNotice leaving={leaving} />
+        {needsTests && (
           <Notice tone="warn">
-            <span className="flex flex-wrap items-center gap-2">You have changes that are not saved.
-              <Button small look="line" onClick={() => leaving.reset?.()}>Stay here</Button>
-              <Button small look="bad" onClick={() => leaving.proceed?.()}>Leave without saving</Button>
+            <span className="grid gap-2">
+              <span>{needsTests}</span>
+              <span className="flex flex-wrap gap-2">
+                <Button small look="line" onClick={() => setView('try')}>Run the suites here</Button>
+                <Link to="/tests" search={{ agent: name }} className="inline-flex h-8 items-center rounded-lg border bg-card px-3 text-[12.5px] font-medium hover:border-quiet/45">Open the tests of this agent</Link>
+              </span>
             </span>
           </Notice>
         )}
@@ -261,15 +271,6 @@ function RawView({ text, error, problems, fixed, change }: { text: string; error
       {error && <p className="text-[13px] text-pretty text-bad">{error}</p>}
       {/* The form shows these at their fields; here they are listed, since the fields are not on the page. */}
       <Problems list={problems} />
-    </div>
-  );
-}
-
-/** Shown in place of the wide notes of the page: a short line with the tone of what it says. */
-function Notice({ tone, children }: { tone: 'warn' | 'bad'; children: ReactNode }) {
-  return (
-    <div role="status" className={tone === 'warn' ? 'rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-pretty text-warn' : 'rounded-lg border border-bad/30 bg-bad/8 px-3 py-2 text-[13px] text-pretty text-bad'}>
-      {children}
     </div>
   );
 }
