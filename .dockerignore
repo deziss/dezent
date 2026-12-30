@@ -1,0 +1,17 @@
+# only what the image is made of
+*
+!web
+!server
+!studio
+!LICENSE
+!NOTICE
+web/node_modules
+web/dist
+server/.venv
+server/tests
+studio/var
+**/__pycache__
+**/.*_cache
+**/.env
+**/.env.*
+**/secrets

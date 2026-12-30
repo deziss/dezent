@@ -22,6 +22,29 @@ It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Pytho
 | `web/` | The web app: React, Vite, Tailwind |
 | `server/` | The server: sign-in, people, and keystone's API under `/api` |
 | `studio/` | The agents it starts with, in `keystone.yaml` |
+| `deploy/` | The check that the image starts |
+
+## Run it with Docker
+
+```bash
+cp .env.example .env     # then fill it in
+docker compose up -d
+```
+
+There is no released image yet, so the first start builds it, which takes a few minutes. Dezent then listens on
+`127.0.0.1:7400`. Put a proxy with https in front of it that serves `DEZENT_URL`, and register
+`DEZENT_URL/auth/callback` with your sign-in service.
+
+**To try it on your own Linux machine** no sign-in service is needed. Fill in `DEZENT_SECRET_KEY`,
+`POSTGRES_PASSWORD` and the model, and open http://localhost:7400. Whoever opens it is the admin, so it listens only on
+that machine:
+
+```bash
+docker compose -f compose.yaml -f compose.local.yaml up -d
+```
+
+What to back up: the volume `db` (`docker compose exec db pg_dump -U dezent dezent`), the volume `files`, and
+`DEZENT_SECRET_KEY`, without which the keys of connected apps can't be read.
 
 ## Work on it
 
