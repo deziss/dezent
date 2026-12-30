@@ -1,4 +1,5 @@
 export * from './agents';
+export * from './apps';
 export * from './can';
 export * from './chats';
 export { client, useDo } from './client';
