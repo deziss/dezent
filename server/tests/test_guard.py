@@ -116,3 +116,8 @@ def test_a_missing_web_app_is_told(database_url: str, tmp_path: Path) -> None:
 
     with pytest.raises(FileNotFoundError, match="npm run build"):
         create(settings_for(database_url, login="dev", web=tmp_path))
+
+
+async def test_whether_it_is_up_names_no_agents(client: httpx.AsyncClient) -> None:
+    answer = await client.get("/api/health")
+    assert (answer.status_code, answer.json()) == (200, {"status": "ok"})

@@ -77,6 +77,12 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
     app.add_middleware(SameOrigin, settings=settings)
     refuse_alike(app)
     app.include_router(sign_in_routes(settings, people, provider))
+
+    @app.get("/api/health")
+    async def health() -> dict[str, str]:
+        """In place of keystone's, which names the agents to people who are not signed in."""
+        return {"status": "ok"}
+
     app.mount("/api", api)
     if settings.web is not None:
         web_routes(app, settings.web, https=settings.https)

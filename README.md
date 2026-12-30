@@ -3,7 +3,8 @@
 An agent studio for your own apps: build AI agents, connect them to the software you already run, and see what
 they did and what it cost.
 
-> **Status: early development.** Nothing here is ready to install yet.
+> **Status: first release (0.1).** Made for a small team on one server. Settings and tables may still change between
+> versions: read the [release notes](https://github.com/deziss/dezent/releases) and back up before you update.
 
 | Part | What it does |
 |---|---|
@@ -31,7 +32,8 @@ cp .env.example .env     # then fill it in
 docker compose up -d
 ```
 
-There is no released image yet, so the first start builds it, which takes a few minutes. Dezent then listens on
+This takes the released image `ghcr.io/deziss/dezent`; `docker compose up -d --build` builds it from this folder. To stay
+on one version, set `DEZENT_VERSION` in `.env`. Dezent then listens on
 `127.0.0.1:7400`. Put a proxy with https in front of it that serves `DEZENT_URL`, and register
 `DEZENT_URL/auth/callback` with your sign-in service.
 
