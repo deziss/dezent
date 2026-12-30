@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { AppTool, App } from '../src/lib/data/apps';
 import {
   acceptBody, addressProblem, changesOf, checkedAtStart, coveredBy, EMPTY, fieldOf, formOf, headersOf, nameProblem, originOf,
-  paramsOf, stable, takenBack, withPath, withRead, type Form,
+  paramsOf, saidToRead, stable, takenBack, withPath, withRead, type Form,
 } from '../src/studio/apps/model';
 
 const form = (over: Partial<Form> = {}): Form => ({ ...EMPTY, url: 'https://tools.example.org/mcp', ...over });
@@ -150,4 +150,13 @@ test('an app that is kept shows only the names of its headers, and the key is a 
     name: 'rackmap', url: 'https://r.example/api/v1/mcp', transport: 'streamable_http', key: '', keyKept: true,
     rows: [{ name: 'X-Team', value: '' }],
   });
+});
+
+test('tools said to only read are offered together, but not one that changed, contradicts itself or is given already', () => {
+  const says = { readOnlyHint: true };
+  expect(saidToRead([
+    tool({ name: 'list', hints: says }), tool({ name: 'write', hints: { readOnlyHint: false } }), tool({ name: 'silent' }),
+    tool({ name: 'odd', hints: { readOnlyHint: true, destructiveHint: true } }), tool({ name: 'moved', state: 'changed', hints: says }),
+    tool({ name: 'done', state: 'accepted', reads: true, hints: says }), tool({ name: 'unticked', reads: true, hints: says }),
+  ], ['done'])).toEqual(['list', 'unticked']);
 });

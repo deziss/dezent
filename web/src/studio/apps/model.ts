@@ -144,6 +144,14 @@ export const takenBack = (accepted: string[] | null, body: Record<string, string
 export const withRead = (reads: string[], name: string, on: boolean): string[] =>
   on ? [...reads.filter(r => r !== name), name] : reads.filter(r => r !== name);
 
+/** The tools a server says only read, and that aren't given as reads yet. It is a claim of the server: a person takes it
+ *  over with a press, never the page by itself. A changed tool isn't among them, since it is to be looked at. */
+export const saidToRead = (tools: AppTool[], checked: string[]): string[] => {
+  const on = new Set(checked);
+  return tools.filter(t => (t.state === 'new' || t.state === 'accepted') && t.hints.readOnlyHint === true && t.hints.destructiveHint !== true
+    && !(t.reads && on.has(t.name))).map(t => t.name);
+};
+
 /** A pattern of `reads` other than the name itself that still makes the tool a read, if there is one. */
 export function coveredBy(reads: string[], name: string): string | null {
   return reads.find(pattern => pattern !== name && globs(pattern, name)) ?? null;
