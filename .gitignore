@@ -1,0 +1,30 @@
+# secrets and local settings
+.env
+.env.*
+!.env.example
+secrets/
+
+# web
+node_modules/
+web/dist/
+
+# server
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# what a running studio keeps
+studio/var/
+
+# tests and tools
+playwright-report/
+test-results/
+*.log
+.DS_Store
+.idea/
+.vscode/

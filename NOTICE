@@ -1,0 +1,22 @@
+Dezent
+Copyright (C) 2026 deziss
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See LICENSE.
+
+----------------------------------------------------------------------------
+
+The web app in web/ began as a copy of keystone-frontend:
+
+  https://github.com/hsoni0303/keystone-frontend
+  commit 95140ec4
+  Copyright 2026 Hemant Soni, used with the author's agreement
+
+Dezent runs on keystone-agents, which is installed as a dependency and is not
+part of this repository:
+
+  https://github.com/deziss/keystone-agents
+  (a fork of https://github.com/hsoni0303/keystone-agents)
+  Copyright 2026 Hemant Soni, Apache License 2.0
