@@ -78,6 +78,8 @@ function Account() {
     <Menu align="start" choices={[
       { head: me.email, say: 'Settings', go: () => go({ settings: 'general' }) },
       ...(me.role === 'admin' ? [{ say: 'People', go: () => go({ settings: 'people' }) }] : []),
+      // the AGPL asks that everybody who uses it over a network is offered its source: a changed copy links to its own
+      { say: 'Source code', about: 'Dezent is free software (AGPL-3.0)', go: () => void window.open('https://github.com/deziss/dezent', '_blank', 'noopener') },
       { say: <><LogOutIcon /> Sign out</>, go: () => void signOut() },
     ]}>
       <button title={name} className={cn('flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left hover:bg-soft pointer-coarse:h-11', FOLDS)}>
