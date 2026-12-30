@@ -1,8 +1,9 @@
-import { Soon, To } from '../soon';
+/* The runs of the studio: `/runs` lists them, `/runs/$name` is one of them, by its run id. */
+import { useParams } from '@tanstack/react-router';
+import { List } from './List';
+import { One } from './One';
 
 export default function Runs() {
-  return (
-    <Soon title="Runs" will="Here every run will stand with its steps, how long it took, its tokens and what it cost."
-      now={<>This page is not built yet. How one answer was made already stands beside its chat: open it from <To to="/chats">your chats</To>.</>} />
-  );
+  const { name } = useParams({ strict: false });
+  return name ? <One id={name} /> : <List />;
 }
