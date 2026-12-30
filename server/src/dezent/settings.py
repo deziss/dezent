@@ -1,0 +1,97 @@
+"""What Dezent is told by its environment. Every name starts with `DEZENT_`."""
+
+from __future__ import annotations
+
+from ipaddress import ip_address
+from pathlib import Path
+from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+def is_local(host: str) -> bool:
+    """Whether an address or name can only mean this machine."""
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="DEZENT_", extra="ignore", hide_input_in_errors=True)
+
+    url: str = "http://localhost:7400"
+    """The address people open. Sign-in comes back to it, and pages of any other origin are refused."""
+    host: str = "127.0.0.1"
+    port: int = 7400
+    database_url: SecretStr
+    secret_key: SecretStr
+    """Seals what must not lie open in a cookie or the database."""
+    studio: Path = Path("studio")
+    """The folder of keystone.yaml."""
+    web: Path | None = None
+    """The built web app; without it only the API is served."""
+
+    login: Literal["oidc", "dev"] = "oidc"
+    """`dev`: whoever opens the page is the admin. Only on this machine."""
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: SecretStr = SecretStr("")
+    oidc_trust_email: bool = False
+    """Believe the address of a provider that doesn't say whether it was verified (Entra ID, for one). Only for a
+    provider where nobody can type in an address of their choice."""
+    admin_emails: Annotated[tuple[str, ...], NoDecode] = ()
+    """Always admins, whatever the list of people says: the way in at the start, and back in."""
+    session_days: int = Field(default=7, ge=1, le=90)
+
+    @field_validator("admin_emails", mode="before")
+    @classmethod
+    def _separated(cls, given: object) -> object:
+        return tuple(e.strip().lower() for e in given.split(",") if e.strip()) if isinstance(given, str) else given
+
+    @field_validator("web", mode="before")
+    @classmethod
+    def _none(cls, given: object) -> object:
+        return given or None
+
+    @field_validator("url")
+    @classmethod
+    def _plain(cls, url: str) -> str:
+        return url.rstrip("/")
+
+    @field_validator("secret_key")
+    @classmethod
+    def _long(cls, key: SecretStr) -> SecretStr:
+        if len(key.get_secret_value()) < 32:
+            raise ValueError("must have 32 characters or more: make one with `openssl rand -base64 32`")
+        return key
+
+    @model_validator(mode="after")
+    def _sound(self) -> Self:
+        at = urlsplit(self.url)
+        if at.scheme not in ("http", "https") or not at.hostname or at.path or at.query or at.username:
+            raise ValueError("DEZENT_URL must be an origin, such as https://dezent.example.org")
+        if self.login == "dev":
+            if not (is_local(self.host) and is_local(at.hostname)):
+                raise ValueError("DEZENT_LOGIN=dev lets everybody in as admin, so DEZENT_HOST and DEZENT_URL must be "
+                                 "this machine's own (127.0.0.1, localhost)")
+            return self
+        given = {"ISSUER": self.oidc_issuer, "CLIENT_ID": self.oidc_client_id,
+                 "CLIENT_SECRET": self.oidc_client_secret.get_secret_value()}
+        missing = [f"DEZENT_OIDC_{name}" for name, value in given.items() if not value]
+        if missing:
+            raise ValueError(f"{', '.join(missing)}: needed to sign people in")
+        if at.scheme == "http" and not is_local(at.hostname):
+            raise ValueError("DEZENT_URL must be https: over http, anybody on the way can take over a session")
+        issuer = urlsplit(self.oidc_issuer)
+        if issuer.scheme != "https" and not is_local(issuer.hostname or ""):
+            raise ValueError("DEZENT_OIDC_ISSUER must be https")
+        return self
+
+    @property
+    def https(self) -> bool:
+        return self.url.startswith("https://")
