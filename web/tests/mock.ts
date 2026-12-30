@@ -1,9 +1,12 @@
 /* A stand-in for the server, to look at the page without one: `node tests/mock.ts` (Node.js 24), then
    `DEZENT_SERVER=http://localhost:7411 npm run dev`. It answers from the recorded runs beside it, keeps everything in
-   memory, and lets anybody in. `MOCK_LOGIN=oidc` shows the other login page, `MOCK_ROLE=user` somebody who is no admin. */
+   memory, and lets anybody in. `MOCK_LOGIN=oidc` shows the other login page, `MOCK_ROLE=user` somebody who is no admin.
+   The test bench and the drafts of agents are at the end of this file. */
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Me, Person, Role } from '../src/lib/data/people.ts';
+import type { RunHead, RunSide, Side, Suite, SuiteDoc, SuiteHead, SuiteRun, Attempt, Case } from '../src/lib/data/tests.ts';
+import type { One, Parts, Version } from '../src/lib/data/specs.ts';
 
 const PORT = Number(process.env.MOCK_PORT ?? 7411);
 const HERE = `http://localhost:${PORT}`;
@@ -97,6 +100,228 @@ async function stream(to: ServerResponse, events: Json[], slow: boolean) {
   to.end();
 }
 
+// The test bench and the drafts of agents: the test bench and the drafts of agents: suites, their runs (which go on for a few seconds, as if asked now), and versions.
+interface Answer { status: number; body: unknown }
+interface Stored { detail: SuiteRun; started: number; stopped: boolean; ended: number | null }
+
+const now = () => new Date().toISOString();
+const refusal = (status: number, code: string, reason: string, problems: { where: string; message: string }[] = []): Answer =>
+  ({ status, body: { detail: { code, reason, fix: null, problems } } });
+
+const suites: Suite[] = [
+  {
+    id: 's-stalls', name: 'Stall questions', about: 'Checks what people ask about the stalls of the festival.', agent: 'festival', runs: 2, pass_rate: 0.8, required: true,
+    version: 3, changed_at: ago(900), mine: true, last: null,
+    cases: [
+      { id: 'insurance', about: 'Stalls without insurance', ask: ['Which stalls have no insurance yet?'], expect: { contains: ['insurance'], figures: [{ value: 3, within: 0 }], flagged: false } },
+      { id: 'power', ask: ['How much power does the oven stall need?'], expect: { contains: [['kW', 'kilowatt']], excludes: ['I cannot'], asks: false } },
+      { id: 'book', about: 'Confirms a stall', ask: ['Confirm the stall of Copper Kettle.'], expect: { approval: ['confirm_stall'], path: { never: ['refund'] } }, critical: true, today: '2026-12-30' },
+    ],
+  },
+  {
+    id: 's-orders', name: 'Order basics', about: '', agent: 'orders', runs: 1, pass_rate: 1, required: false, version: 1, changed_at: ago(4000), mine: false, last: null,
+    cases: [
+      { id: 'late', ask: ['Which deliveries are late?', 'And how many of them are refunds?'], expect: { list: { items: ['A-12', 'B-40'], ordered: false }, path: { tools: ['find_order'], max_tool_calls: 4 } } },
+      { id: 'refund-rule', ask: ['What do we refund when an order is late?'], expect: { judge: ['The answer is polite'], figures: [{ value: 3, typed: true }] }, results: { find_order: { order: 'A-12', days_late: 4 } } },
+    ],
+  },
+];
+const benchRuns = new Map<string, Stored>();
+let counter = 0;
+
+const versions: Record<string, Version[]> = {
+  festival: [
+    { version: 3, created_at: ago(900), created_by: 'Ana Petrova', note: 'shorter answers', restores: null, unreadable: null, in_use: true },
+    { version: 2, created_at: ago(3000), created_by: 'Jonas Weber', note: null, restores: null, unreadable: null, in_use: false },
+    { version: 1, created_at: ago(9000), created_by: 'Ana Petrova', note: null, restores: null, unreadable: null, in_use: false },
+  ],
+  orders: [{ version: 1, created_at: ago(4000), created_by: null, note: null, restores: null, unreadable: null, in_use: true }],
+};
+
+const draft: One = {
+  name: 'festival', kind: 'worker', description: 'Answers questions on the stalls of the summer festival.', label: 'Festival desk', source: 'database',
+  version: 3, in_use: 3, file_changed: false, changed_at: ago(900), changed_by: 'Ana Petrova', set_aside: [], fixed: null,
+  spec: { kind: 'worker', description: 'Answers questions on the stalls of the summer festival.', prompt: 'Answer from the stall list. Ask before you confirm a stall.', tools: ['find_order', 'confirm_stall'] },
+};
+const parts: Parts = {
+  models: { names: ['default'], default: 'default' },
+  tools: [
+    { name: 'find_order', description: 'Finds an order by its number.', writes: false, approval: false, feature: null },
+    { name: 'confirm_stall', description: 'Confirms a stall and tells its owner.', writes: true, approval: true, feature: null },
+    { name: 'refund', description: 'Refunds an order.', writes: true, approval: true, feature: null },
+  ],
+  mcp: [], skills: [], collections: [], members: [],
+};
+
+/** The sides of a run as they are said: the version in use, one saved version, or the draft. */
+function sideOf(raw: unknown): Side {
+  const body = (raw ?? {}) as Json;
+  const spec = body.spec !== undefined;
+  const version = typeof body.version === 'number' ? body.version : null;
+  const label = spec ? 'The draft' : version !== null ? `Version ${version}` : 'The version in use';
+  return {
+    label, source: spec ? 'draft' : version !== null ? 'version' : 'live', version: spec ? null : (version ?? 3),
+    ok: null, passed: 0, failed: 0, unknown: 0, rate: null, seconds: null, tokens: null,
+  };
+}
+
+/** Whether a case passes for a side: the first side misses case 2, the second misses case 3 (so the run has a comparison). */
+const passes = (side: number, c: number, n: number) => (side === 0 ? c !== 1 : c !== 2) || n > 1;
+
+function attemptsFor(suite: Suite, c: Case, side: number, c0: number): Attempt[] {
+  return Array.from({ length: suite.runs }, (_, k) => {
+    const number = k + 1;
+    const ok = passes(side, c0, number);
+    const answer = ok
+      ? `Stall 12 has **no insurance** yet, and needs 3 kW. [Stalls 2027, page 1]`
+      : 'I cannot find this in the stall list.';
+    return {
+      number, outcome: ok ? 'passed' : 'failed', why: ok ? '' : 'The stall was not named.',
+      findings: (c.expect.contains ?? []).slice(0, 2).map(row => ({ check: `Says ${Array.isArray(row) ? row.join(' or ') : row}`, ok, said: ok ? 'It did.' : 'It did not say it.' })),
+      turns: c.ask.map(q => ({ asked: q, text: answer })),
+      would: c.expect.approval ? [{ tool: 'confirm_stall', args: { stall: 'Copper Kettle' }, asks: true }] : [],
+      tools: [{ name: 'find_order', args: { number: 'A-12' }, failed: false, given: !!c.results, returned: '{"order":"A-12","days_late":4}' }],
+      seconds: 2.3 + k * 0.4, tokens: 1200 + side * 150,
+    };
+  });
+}
+
+/** The run as it stands now: the cases are shown as they are done, one every second or so. */
+function view(stored: Stored): SuiteRun {
+  const { detail } = stored;
+  const total = detail.total;
+  const shown = stored.stopped ? detail.cases.length : Math.min(detail.cases.length, Math.floor((Date.now() - stored.started) / 1000));
+  const done = detail.cases.slice(0, shown).reduce((n, c) => n + c.sides.reduce((m, s) => m + s.length, 0), 0);
+  const finished = shown >= detail.cases.length;
+  const status: RunHead['status'] = stored.stopped ? 'stopped' : finished ? 'done' : 'running';
+  if (finished && stored.ended === null) stored.ended = Date.now();
+  const cases = detail.cases.slice(0, shown);
+  const sides: Side[] = detail.sides.map((side, i) => {
+    const attempts = cases.flatMap(c => c.sides[i] ?? []);
+    const passed = attempts.filter(a => a.outcome === 'passed').length;
+    const failed = attempts.filter(a => a.outcome === 'failed').length;
+    const complete = status === 'done';
+    return {
+      ...side,
+      ok: complete ? passed / Math.max(1, attempts.length) >= 0.8 : null,
+      passed, failed, unknown: 0,
+      rate: attempts.length ? passed / attempts.length : null,
+      seconds: complete ? 7.4 : null, tokens: complete ? 1275 : null,
+    };
+  });
+  const head: RunHead = {
+    id: detail.id, suite: detail.suite, suite_version: detail.suite_version, status, error: null, started_at: ago(0), ended_at: status === 'running' ? null : now(),
+    done, total, sides, mine: true,
+  };
+  const comparison = status === 'done' && sides.length === 2 ? {
+    better: cases.filter((_, n) => passes(1, n, 1) && !passes(0, n, 1)).map(c => c.id),
+    worse: cases.filter((_, n) => !passes(1, n, 1) && passes(0, n, 1)).map(c => c.id),
+    sure: false, needed: 14,
+  } : null;
+  return { ...head, agent: detail.agent, cases: detail.cases.map((c, n) => ({ ...c, sides: n < shown ? c.sides : c.sides.map(() => []) })), comparison };
+}
+
+function startRun(suite: Suite, sides: RunSide[]): Answer {
+  const busy = [...benchRuns.values()].some(r => r.detail.suite === suite.id && r.detail.status === 'running' && !r.stopped && view(r).status === 'running');
+  if (busy) return refusal(409, 'test.busy', 'This suite is running already.');
+  const id = `run-${++counter}`;
+  const sideList = sides.length ? sides : [{}];
+  const detail: SuiteRun = {
+    id, suite: suite.id, suite_version: suite.version, status: 'running', error: null, started_at: now(), ended_at: null, done: 0, total: 0,
+    sides: sideList.map(s => sideOf(s)), mine: true, agent: suite.agent,
+    cases: suite.cases.map((c, n) => ({ id: c.id, about: c.about ?? '', critical: !!c.critical, ask: c.ask, sides: sideList.map((_, i) => attemptsFor(suite, c, i, n)) })),
+    comparison: null,
+  };
+  detail.total = detail.cases.reduce((n, c) => n + c.sides.reduce((m, s) => m + s.length, 0), 0);
+  const stored: Stored = { detail, started: Date.now(), stopped: false, ended: null };
+  benchRuns.set(id, stored);
+  return { status: 202, body: view(stored) };
+}
+
+/** Answers the routes of the test bench and the agent drafts; `null` when the path is not one of them. */
+export function benchAnswer(method: string, path: string, json: Json): Answer | null {
+  if (path === '/agents/parts' && method === 'GET') return { status: 200, body: parts };
+  if (path === '/agents/specs/check' && method === 'POST') return { status: 200, body: { ok: true, problems: [], changes: [] } };
+  const spec = /^\/agents\/specs\/([^/]+)(\/versions)?$/.exec(path);
+  if (spec) {
+    const name = decodeURIComponent(spec[1] ?? '');
+    if (spec[2]) return { status: 200, body: { versions: versions[name] ?? [] } };
+    if (name !== 'festival') return refusal(404, 'agent.not_found', 'There is no agent with this name.');
+    if (method === 'GET') return { status: 200, body: draft };
+    if (method === 'PUT') {
+      const sent = (json.spec ?? {}) as Json;
+      if (String(sent.description ?? '').includes('block')) return refusal(422, 'tests.not_passed', 'The suite “Stall questions” has not passed with this version. Run it first.');
+      return { status: 200, body: { ...draft, version: draft.version + 1, spec: sent } };
+    }
+  }
+  if (path === '/tests' && method === 'GET') {
+    const agent = typeof json.agent === 'string' ? json.agent : null;
+    const heads: SuiteHead[] = suites.filter(s => !agent || s.agent === agent).map(s => ({ ...s, last: lastOf(s.id), cases: s.cases.length }));
+    return { status: 200, body: { suites: heads } };
+  }
+  // the checks of the server, for the parts that the page shows at their place
+  const checked = (doc: Json) => {
+    const problems: { where: string; message: string }[] = [];
+    if (!String(doc.name ?? '').trim()) problems.push({ where: 'name', message: 'A suite needs a name.' });
+    ((doc.cases as Case[] | undefined) ?? []).forEach((c, i) => {
+      if (!c.ask.length) problems.push({ where: `cases[${i}].ask`, message: 'A case needs at least one question.' });
+      (c.expect.figures ?? []).forEach((f, j) => {
+        if (typeof f.value !== 'number') problems.push({ where: `cases[${i}].expect.figures[${j}].value`, message: 'A figure is a number.' });
+      });
+    });
+    return problems;
+  };
+  if ((path === '/tests' && method === 'POST') || (/^\/tests\/[^/]+$/.test(path) && method === 'PUT')) {
+    const problems = checked(json);
+    if (problems.length) return refusal(422, 'test.invalid', 'The suite is not complete.', problems);
+  }
+  if (path === '/tests' && method === 'POST') {
+    const id = `s-${++counter}`;
+    const suite: Suite = { ...(json as unknown as SuiteDoc), id, version: 1, changed_at: now(), mine: true, last: null };
+    suites.push(suite);
+    return { status: 201, body: suite };
+  }
+  const one = /^\/tests\/([^/]+)$/.exec(path);
+  if (one && one[1] !== 'runs') {
+    const suite = suites.find(s => s.id === one[1]);
+    if (!suite) return refusal(404, 'test.not_found', 'There is no suite with this id.');
+    if (method === 'GET') return { status: 200, body: { ...suite, last: lastOf(suite.id) } };
+    if (method === 'PUT') {
+      if (json.based_on !== suite.version) return refusal(409, 'test.changed', 'Somebody saved this suite while you were editing.');
+      Object.assign(suite, json, { version: suite.version + 1, changed_at: now(), mine: true });
+      return { status: 200, body: suite };
+    }
+    if (method === 'DELETE') {
+      suites.splice(suites.indexOf(suite), 1);
+      return { status: 204, body: undefined };
+    }
+  }
+  const suiteRuns = /^\/tests\/([^/]+)\/runs$/.exec(path);
+  if (suiteRuns && suiteRuns[1] !== 'runs') {
+    const suite = suites.find(s => s.id === suiteRuns[1]);
+    if (!suite) return refusal(404, 'test.not_found', 'There is no suite with this id.');
+    if (method === 'GET') return { status: 200, body: { runs: [...benchRuns.values()].filter(r => r.detail.suite === suite.id).map(view).reverse() } };
+    if (method === 'POST') return startRun(suite, Array.isArray(json.sides) ? (json.sides as RunSide[]) : []);
+  }
+  const run = /^\/tests\/runs\/([^/]+)(\/stop)?$/.exec(path);
+  if (run) {
+    const stored = benchRuns.get(run[1] ?? '');
+    if (!stored) return refusal(404, 'test.not_found', 'There is no run with this id.');
+    if (run[2] && method === 'POST') {
+      stored.stopped = true;
+      return { status: 200, body: view(stored) };
+    }
+    if (method === 'GET') return { status: 200, body: view(stored) };
+  }
+  return null;
+}
+
+function lastOf(suite: string): RunHead | null {
+  const list = [...benchRuns.values()].filter(r => r.detail.suite === suite);
+  return list.length ? view(list[list.length - 1]!) : null;
+}
+
+
 createServer((from, to) => void answerTo(from, to).catch(e => refuse(to, 500, 'mock', String(e)))).listen(PORT, () => console.log(`The mock server listens on ${HERE}`));
 
 async function answerTo(from: IncomingMessage, to: ServerResponse) {
@@ -115,6 +340,11 @@ async function answerTo(from: IncomingMessage, to: ServerResponse) {
   if (path === '/threads' && search) return say(to, { chats: threads.filter(t => t.title.toLowerCase().includes(search)).map(row), next: null });
   if (method === 'GET' && lists[path]) return say(to, lists[path]());
 
+  // the test bench and the drafts of agents it runs against (tests/mock-bench.ts)
+  if (path.startsWith('/tests') || path.startsWith('/agents/specs') || path === '/agents/parts') {
+    const answer = benchAnswer(method, path, method === 'GET' ? {} : await body(from));
+    if (answer) return say(to, answer.body, answer.status);
+  }
   if (path.startsWith('/people')) {
     if (me.role !== 'admin') return refuse(to, 403, 'admins_only', 'Only admins can do this.');
     const json = await body(from);

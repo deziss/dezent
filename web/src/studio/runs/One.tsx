@@ -7,6 +7,7 @@ import { type RunDetail, type Step, useRun } from '@/lib/data';
 import { cn, lasted } from '@/lib/format';
 import { Text } from '@/parts/text';
 import { Empty, Lines, Page, Section } from '@/ui';
+import { MakeTest } from '@/studio/tests/AgentTests';
 import { OUTCOME_WORDS, shares, tokensOf } from './logic';
 import { FULL, Kinds, money, Result, stamp } from './parts';
 
@@ -22,7 +23,7 @@ export function One({ id }: { id: string }) {
   if (error) return <Page title="Run" back={back}><Empty>{why(error)}</Empty></Page>;
   if (!run) return <Page title="Run" back={back}><Lines /></Page>;
   return (
-    <Page title="Run" back={back}>
+    <Page title="Run" back={back} buttons={!run.private && run.question.trim() && <MakeTest agent={run.agent} question={run.question} />}>
       <p className="nums -mt-2 text-[12.5px] text-quiet">{run.code} · {stamp(run.created_at)}</p>
       <Summary run={run} />
       <Section title="Question">
