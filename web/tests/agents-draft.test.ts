@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import type { Doc, Problem } from '../src/lib/data/specs';
 import {
-  appOf, blank, canConnect, chosenMembers, chosenTools, connect, describeChange, disconnect, fieldOf, fromRaw, keptFields,
-  labelOf, linksOf, problemsByField, same, setApp, setKind, setLabel, setMembers, setModel, setPrompt, setTools, tidy, toRaw,
+  appOf, blank, canConnect, chooseApp, chosenMembers, chosenTools, connect, describeChange, disconnect, fieldOf, fromRaw, keptFields,
+  labelOf, linksOf, problemsByField, same, setApp, setKind, setLabel, setMembers, setModel, setPrompt, setTools, tidy, toRaw, toolSays,
 } from '../src/studio/agents/draft';
 
 /** A saved agent with the settings a form does not show: they must come through every edit. */
@@ -116,4 +116,17 @@ test('the engine says the agent before each message, which the page does not nee
   const [one] = tidy('clerk', [{ code: 'x', message: "clerk: no tool named 'fetch'", where: 'agents.clerk.tools.0', fix: null }]);
   expect(one.message).toBe("no tool named 'fetch'");
   expect(one.where).toBe('agents.clerk.tools.0');
+});
+
+test('another app is read with its own scopes, not with those of the app before', () => {
+  const apps = [{ server: 'old', scopes: ['old:read'] }, { server: 'new', scopes: ['new:read'] }];
+  const doc = chooseApp({}, 'old', apps);
+  expect(appOf(chooseApp(doc, 'new', apps))).toEqual({ server: 'new', scopes: ['new:read'], tools: [] });
+  expect(chooseApp(doc, '', apps)).toEqual({});
+});
+
+test('a tool that changes things without asking says so', () => {
+  expect(toolSays({ writes: true, approval: false, description: 'Books.' })).toBe('Changes things without asking. Books.');
+  expect(toolSays({ writes: true, approval: true, description: 'Books.' })).toBe('Changes things, and asks first. Books.');
+  expect(toolSays({ writes: false, approval: false, description: 'Reads.' })).toBe('Reads.');
 });

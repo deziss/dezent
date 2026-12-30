@@ -1,0 +1,32 @@
+# Dezent and its database. Settings are in .env: see .env.example.
+services:
+  dezent:
+    image: ghcr.io/deziss/dezent:${DEZENT_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DEZENT_DATABASE_URL: postgresql://dezent:${POSTGRES_PASSWORD:?set it in .env}@db:5432/dezent
+    extra_hosts: ["host.docker.internal:host-gateway"]   # for a model server or apps on this machine
+    ports: ["${DEZENT_BIND:-127.0.0.1}:${DEZENT_PORT_OUTSIDE:-7400}:7400"]
+    volumes: ["files:/app/studio/var"]
+    depends_on: {db: {condition: service_healthy}}
+    stop_grace_period: 45s   # runs that are under way get 30 s to end
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dezent
+      POSTGRES_DB: dezent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dezent -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db:
+  files:

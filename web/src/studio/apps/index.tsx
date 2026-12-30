@@ -1,8 +1,9 @@
-import { Soon } from '../soon';
+/* The Apps page: the connected apps, and one app with its tools. */
+import { useParams } from '@tanstack/react-router';
+import { AppPage } from './AppPage';
+import { AppsList } from './List';
 
 export default function Apps() {
-  return (
-    <Soon title="Apps" will="Here you will connect your apps, over MCP or from an OpenAPI file, and decide which of their actions need a yes."
-      now="This page is not built yet, and no app is connected from here." />
-  );
+  const { name } = useParams({ strict: false });
+  return name ? <AppPage key={name} name={name} /> : <AppsList />;
 }

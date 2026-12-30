@@ -2,13 +2,14 @@
    is a change, so it is marked, and it is kept as a new version rather than rewriting the history. */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { why } from '@/lib/api';
 import { useDo } from '@/lib/data';
 import { compareVersions, rollBack, useVersions, type One, type Version } from '@/lib/data/specs';
 import { when } from '@/lib/format';
 import { Button, Empty, Lines, Select } from '@/ui';
 import { describeChange } from './draft';
 import { useWho } from './who';
-import { Tag, Writes } from './parts';
+import { Tag } from './parts';
 
 interface Props {
   name: string;
@@ -19,7 +20,7 @@ interface Props {
 export function History({ name, saved, dirty }: Props) {
   const { data, error } = useVersions(name, !!saved);
   if (!saved) return <Empty>No versions yet. The first save makes version 1.</Empty>;
-  if (error) return <Empty>{String(error)}</Empty>;
+  if (error) return <Empty>{why(error)}</Empty>;
   if (!data) return <Lines />;
   return (
     <div className="grid gap-6">
@@ -55,7 +56,7 @@ function Versions({ name, list, inUse, dirty }: { name: string; list: Version[];
               <div>
                 <Button small look="line" disabled={dirty} title={dirty ? 'Save or discard your changes first' : undefined}
                   onClick={() => void act(() => rollBack(name, v.version, inUse, `back to version ${v.version}`), `Version ${v.version} is in use again, as a new version.`)}>
-                  <Writes /> Use this one again
+                  Use this one again
                 </Button>
               </div>
             )}
@@ -92,7 +93,7 @@ function Compare({ name, list }: { name: string; list: Version[] }) {
       </div>
       {same && <p className="text-quiet">Choose two different versions.</p>}
       {!same && !found.data && !found.error && <Lines n={2} />}
-      {found.error && <p className="text-bad">{String(found.error)}</p>}
+      {found.error && <p className="text-bad">{why(found.error)}</p>}
       {found.data && found.data.length === 0 && <p className="text-quiet">These two versions are the same.</p>}
       {found.data && found.data.length > 0 && (
         <ul className="grid gap-2">

@@ -93,6 +93,14 @@ export function setApp(doc: Doc, app: App | null): Doc {
   return { ...doc, mcp };
 }
 
+/** Another app: read with the scopes that are its own, never with those of the app before. */
+export const chooseApp = (doc: Doc, server: string, apps: { server: string; scopes: string[] }[]): Doc =>
+  setApp(doc, server ? { server, scopes: apps.find(a => a.server === server)?.scopes ?? [], tools: [] } : null);
+
+/** What is said of a tool before it is chosen. Not every tool that changes something asks first. */
+export const toolSays = (t: { writes: boolean; approval: boolean; description: string }) =>
+  `${t.writes ? (t.approval ? 'Changes things, and asks first. ' : 'Changes things without asking. ') : t.approval ? 'Asks first. ' : ''}${t.description}`;
+
 /** Lines of the canvas: from the agent to each of its members, tools and its app. */
 export type Link = { kind: 'member' | 'tool' | 'app'; to: string };
 export function linksOf(doc: Doc): Link[] {

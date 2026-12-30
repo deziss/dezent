@@ -1,0 +1,24 @@
+/* The colours of the runs' charts: the first five slots of the reference palette (web/../dataviz), and the same hues
+   stepped for the dark surface. Kept here, so the shared stylesheet stays as it is. The light set is only 2-3:1 on the
+   light surface, so the page always has its tables next to the bars. */
+.runs-chart {
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s-other: color-mix(in oklab, var(--ks-quiet) 50%, transparent);
+}
+.dark .runs-chart {
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+}
+.runs-s1 { background: var(--s1); }
+.runs-s2 { background: var(--s2); }
+.runs-s3 { background: var(--s3); }
+.runs-s4 { background: var(--s4); }
+.runs-s5 { background: var(--s5); }
+.runs-other { background: var(--s-other); }

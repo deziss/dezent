@@ -5,8 +5,8 @@ import { Area, Field, Select, Several } from '@/ui';
 import type { Doc, Parts, Problem } from '@/lib/data/specs';
 import { Problems } from './parts';
 import {
-  appOf, chosenMembers, chosenSkills, chosenTools, KINDS, keptFields, labelOf, setApp, setDescription, setKind, setLabel,
-  setMembers, setModel, setPrompt, setSkills, setTools,
+  appOf, chooseApp, chosenMembers, chosenSkills, chosenTools, KINDS, keptFields, labelOf, setApp, setDescription, setKind, setLabel,
+  setMembers, setModel, setPrompt, setSkills, setTools, toolSays,
 } from './draft';
 
 interface Props {
@@ -39,7 +39,7 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
       </Part>
       <Part label="Kind" help="Whether it works alone, or leads a team of agents." by={at('kind')}>
         {KINDS.some(([id]) => id === kind) ? (
-          <Select name="Kind" value={kind} of={KINDS.map(([id, say]) => [id, say] as [string, ReactNode])} set={k => set(setKind(doc, k))} className="max-w-sm" />
+          <Select name="Kind" value={kind} of={KINDS.map(([id, say]) => [id, say] as [string, ReactNode])} set={k => set(setKind(doc, k))} />
         ) : <p className="text-quiet">{kind}, set in the project’s files.</p>}
       </Part>
       <Part label="Instructions" help="What it is told to do, in plain words. A change is used from the next question on." by={at('prompt')}>
@@ -47,25 +47,25 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
           onChange={e => set(setPrompt(doc, e.target.value))} />
       </Part>
       <Part label="Model" help="The model that answers. Empty uses the project’s default." by={at('model')}>
-        <Select name="Model" className="max-w-sm" value={typeof doc.model === 'string' ? doc.model : ''} set={m => set(setModel(doc, m))}
+        <Select name="Model" value={typeof doc.model === 'string' ? doc.model : ''} set={m => set(setModel(doc, m))}
           of={[['', `Project default${parts.models.default ? ` (${parts.models.default})` : ''}`], ...parts.models.names.map(m => [m, m] as [string, ReactNode])]} />
       </Part>
-      <Part label="Tools" help="What it may use. Tools marked as changing things ask first when the agent runs." by={at('tools')}>
-        <Several name="Tools" of={parts.tools.map(t => ({ name: t.name, label: t.name, about: `${t.writes ? 'Changes things. ' : ''}${t.description}` }))}
+      <Part label="Tools" help="What it may use. Each says whether it changes things, and whether it asks first." by={at('tools')}>
+        <Several name="Tools" of={parts.tools.map(t => ({ name: t.name, label: t.name, about: toolSays(t) }))}
           chosen={chosenTools(doc)} set={names => set(setTools(doc, names))} />
         {chosenTools(doc).filter(t => !parts.tools.some(p => p.name === t)).length > 0 && (
           <p className="text-[12.5px] text-quiet">Some tools have settings of their own in the project’s files and are kept.</p>
         )}
       </Part>
       <Part label="App" help="One app whose tools it may use, such as rackmap. The app is connected on the Apps page." by={at('mcp')}>
-        <Select name="App" className="max-w-sm" value={app?.server ?? ''}
-          set={server => set(setApp(doc, server ? { server, scopes: servers?.scopes ?? [], tools: [] } : null))}
+        <Select name="App" value={app?.server ?? ''}
+          set={server => set(chooseApp(doc, server, parts.mcp))}
           of={[['', 'No app'], ...parts.mcp.map(s => [s.server, s.server] as [string, ReactNode])]} />
         {servers?.problem && <p className="text-[13px] text-pretty text-warn">{servers.problem}</p>}
         {app && servers && (
           <div className="grid gap-1.5">
-            <p className="text-[12.5px] text-quiet">Which of its tools. None chosen means all of them.</p>
-            <Several name="Tools of the app" of={servers.tools.map(t => ({ name: t.name, label: t.name, about: `${t.writes ? 'Changes things. ' : ''}${t.description}` }))}
+            <p className="text-[12.5px] text-quiet">Which of its tools. None chosen means all that are accepted on the Apps page, also those accepted later.</p>
+            <Several name="Tools of the app" of={servers.tools.map(t => ({ name: t.name, label: t.name, about: toolSays(t) }))}
               chosen={app.tools} set={tools => set(setApp(doc, { ...app, tools }))} />
           </div>
         )}

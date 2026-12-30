@@ -1,0 +1,31 @@
+name: Release
+
+# A tag v1.2.3 makes the image ghcr.io/deziss/dezent:1.2.3 and moves `latest` to it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./deploy/smoke.sh
+      - name: Push the image that was just tried
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          version="${GITHUB_REF_NAME#v}"
+          docker tag dezent:smoke "ghcr.io/deziss/dezent:$version"
+          docker push "ghcr.io/deziss/dezent:$version"
+          case "$version" in *-*) ;; *)
+            docker tag dezent:smoke ghcr.io/deziss/dezent:latest
+            docker push ghcr.io/deziss/dezent:latest ;;
+          esac

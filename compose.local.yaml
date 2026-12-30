@@ -1,0 +1,14 @@
+# To try it on one's own Linux machine without a sign-in service: whoever opens the page is the admin.
+#   docker compose -f compose.yaml -f compose.local.yaml up -d
+# It listens on 127.0.0.1 only, and Dezent refuses to start this way on any other address.
+services:
+  dezent:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DEZENT_LOGIN: dev
+      DEZENT_URL: http://localhost:7400
+      DEZENT_HOST: 127.0.0.1
+      DEZENT_DATABASE_URL: postgresql://dezent:${POSTGRES_PASSWORD:?set it in .env}@127.0.0.1:7433/dezent
+  db:
+    ports: ["127.0.0.1:7433:5432"]

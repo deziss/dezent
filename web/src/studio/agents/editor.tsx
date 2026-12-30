@@ -180,7 +180,7 @@ function Editing({ name, saved, parts, served }: Props) {
         <div className="flex min-w-0 items-center gap-3">
           <Figure of={name} mood={saving ? 'working' : 'idle'} size={28} />
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-medium">{summary?.label || name} <span className="text-[12.5px] font-normal text-quiet">{name}</span></p>
+            {summary?.label && summary.label !== name && <p className="truncate text-[12.5px]">{name}</p>}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-quiet">
               <span>{KIND_WORDS[String(draft.kind)] ?? String(draft.kind ?? 'Kind not set')}</span>
               {summary && <span>· {SOURCE_WORDS[summary.source]}</span>}

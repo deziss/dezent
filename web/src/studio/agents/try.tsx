@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { why } from '@/lib/api';
 import { tryDraft, type Doc, type Parts, type Tried } from '@/lib/data/specs';
+import { Text } from '@/parts/text';
 import { Button, Field } from '@/ui';
 import { Tag, Writes } from './parts';
 
@@ -53,7 +54,7 @@ export function Try({ name, doc, parts, ready }: Props) {
       {answer && (
         <section aria-label="Answer" className="grid gap-4 rounded-xl border bg-card p-4">
           {answer.error && <p className="text-bad">It stopped: {answer.error}</p>}
-          <p className="text-pretty whitespace-pre-wrap">{answer.text || 'No answer.'}</p>
+          {answer.text ? <div className="answer"><Text>{answer.text}</Text></div> : <p className="text-quiet">No answer.</p>}
           <div className="grid gap-2 border-t pt-3">
             <p className="font-medium">What it would have done</p>
             {answer.would.length === 0 && <p className="text-quiet">Nothing that would change something or send a message.</p>}
@@ -70,7 +71,6 @@ export function Try({ name, doc, parts, ready }: Props) {
               ))}
             </ul>
             {answer.more && <p className="text-[12.5px] text-quiet">There were more such calls than these.</p>}
-            {answer.report && <p className="text-[13px] text-pretty text-quiet">{answer.report}</p>}
           </div>
         </section>
       )}
