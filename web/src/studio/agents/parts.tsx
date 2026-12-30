@@ -26,7 +26,7 @@ export function Problems({ list, className }: { list: Problem[]; className?: str
   return (
     <ul role="alert" className={cn('grid gap-1 text-[13px] text-pretty text-bad', className)}>
       {list.map((p, i) => (
-        <li key={i}>{p.message}{p.fix ? <span className="text-quiet"> {p.fix}.</span> : null}</li>
+        <li key={i}>{p.message.replace(/\.?$/, '.')}{p.fix ? <span className="text-quiet"> {p.fix.replace(/\.?$/, '.')}</span> : null}</li>
       ))}
     </ul>
   );
