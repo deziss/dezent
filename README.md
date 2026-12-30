@@ -20,6 +20,8 @@ It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Pytho
 | Folder | |
 |---|---|
 | `web/` | The web app: React, Vite, Tailwind |
+| `server/` | The server: sign-in, people, and keystone's API under `/api` |
+| `studio/` | The agents it starts with, in `keystone.yaml` |
 
 ## Work on it
 
@@ -29,6 +31,25 @@ You need Node.js 22.12 or newer.
 cd web
 npm ci
 npm run check && npm test && npm run build
+```
+
+The server needs [uv](https://docs.astral.sh/uv/) and a PostgreSQL. This starts it on http://localhost:7400 with
+everybody who can reach it as admin, which it does only on your own machine:
+
+```bash
+cd server
+uv sync
+export DEZENT_LOGIN=dev DEZENT_STUDIO=../studio DEZENT_SECRET_KEY="$(openssl rand -base64 32)"
+export DEZENT_DATABASE_URL=postgresql://user:password@127.0.0.1:5432/dezent
+uv run dezent
+```
+
+`DEZENT_MODEL_BASE_URL`, `DEZENT_MODEL` and `DEZENT_MODEL_API_KEY` name the model server. All other settings are in
+[`settings.py`](server/src/dezent/settings.py). The tests make their own database on the server that
+`DEZENT_TEST_DATABASE_URL` names, and drop it afterwards:
+
+```bash
+uv run ruff check . && uv run mypy && uv run pytest
 ```
 
 ## Licence
