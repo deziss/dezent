@@ -1,4 +1,4 @@
-/* The keystone server over HTTP. Every refusal of it is `{detail: {code, reason, fix}}`. */
+/* The server over HTTP. Every refusal of it is `{detail: {code, reason, fix}}`. */
 import { config } from './config';
 
 export class Refused extends Error {
@@ -20,14 +20,17 @@ export interface Ask {
   signal?: AbortSignal;
 }
 
+let signedOut = () => {};
+/** Called when the server no longer knows who asks. */
+export const onSignedOut = (tell: () => void) => void (signedOut = tell);
+
 /** One request; a refusal is thrown in the server's own words. */
 export async function send(path: string, { method, json, body, headers, signal }: Ask = {}): Promise<Response> {
-  const { server, headers: ours } = config();
   let answer: Response;
   try {
-    answer = await fetch(server + path, {
+    answer = await fetch(config().server + path, {
       method: method ?? (json !== undefined || body ? 'POST' : 'GET'),
-      headers: { ...(await ours?.()), ...(json !== undefined && { 'content-type': 'application/json' }), ...headers },
+      headers: { ...(json !== undefined && { 'content-type': 'application/json' }), ...headers },
       body: json === undefined ? body : JSON.stringify(json),
       signal,
     });
@@ -36,6 +39,7 @@ export async function send(path: string, { method, json, body, headers, signal }
     throw new Refused(0, 'offline', 'The server can’t be reached right now.');
   }
   if (answer.ok) return answer;
+  if (answer.status === 401 && path !== '/me') signedOut();
   const said = (await answer.json().catch(() => null))?.detail;
   throw new Refused(
     answer.status,

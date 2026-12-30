@@ -3,19 +3,14 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
-const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+/** Where the Dezent server runs while one works on the page. */
+const SERVER = process.env.DEZENT_SERVER ?? 'http://localhost:7400';
+/** The server takes a change only from its own address, so the page passes for it here. */
+const to = { target: SERVER, changeOrigin: true, headers: { origin: SERVER } };
 
-/** `vite build` makes the whole app; `vite build --mode parts` makes the parts for a React app of your own. */
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   plugins: [react(), tailwind()],
-  resolve: { alias: { '@': at('./src') } },
-  build:
-    mode === 'parts'
-      ? {
-          outDir: 'dist/parts',
-          target: 'es2023',
-          lib: { entry: { index: at('./src/index.ts') }, formats: ['es' as const], cssFileName: 'style' },
-          rollupOptions: { external: [/^react($|\/)/, /^react-dom($|\/)/] },
-        }
-      : { outDir: 'dist/app', target: 'es2023' },
-}));
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  server: { proxy: { '/api': { ...to, ws: true }, '/auth': to } },
+  build: { outDir: 'dist/app', target: 'es2023' },
+});

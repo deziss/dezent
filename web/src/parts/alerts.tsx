@@ -4,9 +4,8 @@ import { HandIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { call } from '@/lib/api';
-import { its, main, theirs, useChat } from '@/lib/chat';
+import { main, useChat } from '@/lib/chat';
 import { useDo, useWaiting, type Waits } from '@/lib/data';
-import { useCompanion } from '@/lib/companion';
 import { config } from '@/lib/config';
 import { go, toChat, usePlace } from '@/lib/nav';
 import { Button, Card } from '@/ui';
@@ -15,8 +14,7 @@ const hand = (thread: string, to: 'person' | 'agent') => call(`/computer/hand?th
 /** Takes the computer for them and shows it. */
 const take = async (thread: string) => {
   await hand(thread, 'person');
-  if (its.useIt.getState().thread === thread) go({ page: 'assistant', panel: 'computer' });
-  else if (main.useIt.getState().thread === thread) go({ panel: 'computer' }, { replace: true });
+  if (main.useIt.getState().thread === thread) go({ panel: 'computer' }, { replace: true });
   else toChat(thread, 'computer');
 };
 /** The site that lets only a person in, while the open chat waits for them. */
@@ -25,7 +23,7 @@ export const useWanted = () => {
   return useWaiting().data?.find(w => w.kind === 'computer' && w.id === thread);
 };
 
-const OFF = 'keystone.quiet';
+const OFF = 'dezent.quiet';
 /** Whether the browser may tell them something while they look elsewhere. */
 export const tells = () => 'Notification' in window && Notification.permission === 'granted' && !localStorage.getItem(OFF);
 export async function tell(on: boolean) {
@@ -36,10 +34,9 @@ export async function tell(on: boolean) {
 
 const said = (w: Waits) => w.kind === 'computer'
   ? { title: `${w.title} asks for a human`, body: 'Take over the browser, get past it, and give it back.' }
-  : { title: `${w.id === its.useIt.getState().thread ? useCompanion.getState().name : w.title} has a question`, body: '' };
-/** The conversations that stand on this page now. */
-const onPage = (page: string) =>
-  [{ chat: main, assistant: its, agents: theirs }[page]?.useIt.getState().thread, page === 'assistant' && main.useIt.getState().thread];
+  : { title: `${w.title} has a question`, body: '' };
+/** Whether this chat is before them now. */
+const onPage = (page: string, chat: string) => page === 'chat' && main.useIt.getState().thread === chat;
 
 /** Watches what waits for the person, and tells each once: nothing that they have before them. */
 export function useAlerts() {
@@ -57,7 +54,7 @@ export function useAlerts() {
       if (before.has(key)) continue;
       const { title, body } = said(w);
       const come = () => void (w.kind === 'computer' ? act(() => take(w.id)) : toChat(w.id));
-      if (!onPage(page).includes(w.id)) toast(title, {
+      if (!onPage(page, w.id)) toast(title, {
         id: key, duration: w.kind === 'computer' ? Infinity : 6_000,
         action: { label: w.kind === 'computer' ? 'Take over' : 'Open', onClick: come },
         ...(w.kind === 'computer' && { cancel: { label: 'Skip it', onClick: () => void act(() => hand(w.id, 'agent')) } }),

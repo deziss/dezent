@@ -70,8 +70,8 @@ function Morning() {
   if (!b) return null;
   const want = (json: unknown) => void act(() => call('/brief', { method: 'PATCH', json }));
   return (
-    <Group title="Morning brief" say="What waits, what is due, and what your bots found.">
-      <Set name="Send me one" say={b.on && b.next_at ? `The next one comes ${when(b.next_at)}.` : 'It stands under Needs you, and in your assistant’s chat.'}>
+    <Group title="Morning brief" say="What waits, what is due, and what your agents found.">
+      <Set name="Send me one" say={b.on && b.next_at ? `The next one comes ${when(b.next_at)}.` : 'It stands under Needs you.'}>
         <OnOff name="Send me a morning brief" on={b.on} set={on => on ? want({}) : void act(() => call('/brief', { method: 'DELETE' }))} />
       </Set>
       {b.on && <Set name="When"><span className="flex flex-wrap items-center gap-2">

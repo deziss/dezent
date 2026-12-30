@@ -1,6 +1,6 @@
 /** Light, dark, or as the computer is set. */
 export type Theme = 'light' | 'dark' | 'auto';
-const KEPT = 'keystone.theme';
+const KEPT = 'dezent.theme';
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
 export const theme = () => (localStorage.getItem(KEPT) as Theme | null) ?? 'auto';

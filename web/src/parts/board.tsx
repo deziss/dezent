@@ -227,7 +227,7 @@ function Written({ file, thread }: { file: FolderFile; thread: string }) {
   const { data, error } = useQuery({ queryKey: ['page', file.path, file.at], queryFn: async () => (await send(place(file.path))).text(), staleTime: Infinity });
   useEffect(() => {
     if (data === undefined || data === kept.current) return;
-    if (kept.current !== undefined && file.by) setBefore(kept.current); // a bot wrote on it
+    if (kept.current !== undefined && file.by) setBefore(kept.current); // an agent wrote on it
     kept.current = data;
     setText(data);
   }, [data, file.by]);

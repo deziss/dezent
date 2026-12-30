@@ -1,4 +1,4 @@
-/* A mail or an event that a bot drafted: the person reads it, changes it, and sends it themselves. */
+/* A mail or an event that an agent drafted: the person reads it, changes it, and sends it themselves. */
 import { CalendarIcon, MailIcon, PaperclipIcon, PencilIcon, SendHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';

@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { born, WHO } from '../src/lib/companion';
 import { inOrder, opening } from '../src/lib/lasting';
 import type { Message } from '../src/lib/chat';
 
@@ -21,12 +20,4 @@ test('the opening of an answer has no tables and ends with a sentence', () => {
   const long = `${'One short sentence stands here. '.repeat(12)}`;
   expect(opening(long).length).toBeLessThanOrEqual(220);
   expect(opening(long)).toMatch(/\.$/);
-});
-
-test('a name always gives the same character, and never a dark one by itself', () => {
-  expect(born('planner')).toEqual(born('planner'));
-  const all = Array.from({ length: 300 }, (_, i) => born(`agent ${i}`).who);
-  expect(all).not.toContain('shadow');
-  expect(all).not.toContain('warden');
-  expect(new Set(all).size).toBe(Object.keys(WHO).length - 2);
 });

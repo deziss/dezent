@@ -6,8 +6,8 @@ import { Component, createContext, Fragment, useContext, useEffect, useLayoutEff
 import { cn } from '@/lib/format';
 
 const LOOKS = {
-  solid: 'gloss',
-  line: 'border bg-card shadow-[0_1px_2px_rgb(var(--ks-shade)/0.05)] hover:border-quiet/45',
+  solid: 'solid',
+  line: 'border bg-card hover:border-quiet/45',
   soft: 'bg-soft hover:bg-line/70',
   quiet: 'text-quiet hover:bg-soft hover:text-ink',
   bad: 'border bg-card text-bad hover:bg-bad/8',
@@ -19,7 +19,7 @@ export function Button({ look = 'line', small, className, ...rest }: ComponentPr
     <button
       type="button"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition active:scale-[0.97] disabled:opacity-45 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0',
+        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors disabled:opacity-45 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0',
         small ? 'h-8 px-3 text-[12.5px]' : 'h-9 px-4',
         LOOKS[look],
         className,
@@ -37,7 +37,7 @@ export function Icon({ name, look = 'quiet', className, ...rest }: ComponentProp
       aria-label={name}
       title={name}
       className={cn(
-        'inline-grid size-9 shrink-0 place-items-center rounded-lg transition active:scale-[0.94] disabled:opacity-45 pointer-coarse:size-11 [&_svg]:size-[18px]',
+        'inline-grid size-9 shrink-0 place-items-center rounded-lg transition-colors disabled:opacity-45 pointer-coarse:size-11 [&_svg]:size-[18px]',
         LOOKS[look],
         className,
       )}
@@ -165,7 +165,7 @@ export function Page({ title, back, buttons, wide, children }: { title: string; 
         <header data-title className="flex items-center justify-between gap-6">
           <div className="min-w-0">
             {back && <button onClick={back.go} className="flex items-center gap-1 text-[12.5px] text-quiet hover:text-ink"><ChevronLeftIcon className="size-3.5" /> {back.say}</button>}
-            <h1 className="wide text-[24px] leading-tight">{views && !back ? views.title : title}</h1>
+            <h1 className="wide text-[22px] leading-tight">{views && !back ? views.title : title}</h1>
           </div>
           <div className="flex shrink-0 gap-2">{buttons}</div>
         </header>
@@ -320,7 +320,7 @@ export const OnOff = ({ name, on, set, disabled }: { name: string; on: boolean; 
  *  It stands in the panel, which takes its width from `--wide`; the width is kept in this browser under `id`. */
 export function Edge({ id, name, at, least, most }: { id: string; name: string; at: 'left' | 'right'; least: number; most: number }) {
   const line = useRef<HTMLButtonElement>(null);
-  const key = `keystone.wide.${id}`;
+  const key = `dezent.wide.${id}`;
   const wide = (to: number | null) => {
     const panel = line.current!.parentElement!;
     if (to === null) return panel.style.removeProperty('--wide'), localStorage.removeItem(key);
@@ -390,4 +390,17 @@ export class Safe extends Component<{ children: ReactNode }, { broke: boolean }>
     if (!this.state.broke) return this.props.children;
     return <Empty>This part broke. <Button className="mt-4" onClick={() => this.setState({ broke: false })}>Show it again</Button></Empty>;
   }
+}
+
+/** One out of a few, in the list that the system has for it. */
+export function Select({ name, of, value, set, className, ...rest }: Omit<ComponentProps<'select'>, 'onChange'> & { name?: string; of: [string, ReactNode][]; value: string; set: (value: string) => void }) {
+  return (
+    <span className="relative">
+      <select aria-label={name} value={value} onChange={e => set(e.target.value)}
+        className={cn('h-9 w-full appearance-none rounded-lg border bg-card pr-8 pl-3 hover:border-quiet/45 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:h-11', className)} {...rest}>
+        {of.map(([id, say]) => <option key={id} value={id}>{say}</option>)}
+      </select>
+      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-quiet" />
+    </span>
+  );
 }

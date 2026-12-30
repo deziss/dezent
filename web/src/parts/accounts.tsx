@@ -1,4 +1,4 @@
-/* The accounts that bots may work with: mailboxes, calendars and chat apps. */
+/* The accounts that agents may work with: mailboxes, calendars and chat apps. */
 import { CalendarIcon, MailIcon, MessageCircleIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -107,7 +107,7 @@ function ChatApps() {
   if (error) return <Empty>{why(error)}</Empty>;
   const apps = data?.apps ?? [];
   return (
-    <Group title="Chat apps" say="Ask your assistant from your phone.">
+    <Group title="Chat apps" say="Ask an agent from your phone.">
       <ul>{apps.map(a => (
         <Row key={a.name} icon={<MessageCircleIcon />} title={words(a.name)} say={a.linked ? 'Linked' : code?.app === a.name ? <>Send <b className="nums text-ink">{code.code}</b> to the bot, or open it.</> : 'Not linked'}
           end={a.linked ? <Sure name={`Unlink ${a.name}`} say="Unlink?" icon={<Trash2Icon />} go={() => void act(() => call(`/chat-apps/${a.name}`, { method: 'DELETE' }))} />

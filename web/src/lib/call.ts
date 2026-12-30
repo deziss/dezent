@@ -3,10 +3,10 @@
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import { call, why } from './api';
-import { its, main } from './chat';
+import { main } from './chat';
 import { config } from './config';
 import type { Ended } from './lasting';
-import { ASSISTANT, type Face } from './face';
+import type { Face } from './face';
 
 export type CallState = 'calls' | 'listening' | 'hearing' | 'thinking' | 'speaking';
 interface Call {
@@ -30,7 +30,7 @@ const OFF: Call = { state: null, who: { of: '', name: '' }, thread: null, heard:
 export const useCall = create<Call>(() => OFF);
 const { getState: get, setState: set } = useCall;
 
-const CALLS = 'keystone.calls';
+const CALLS = 'dezent.calls';
 /** The calls that ended, by their chat. This browser alone knows them. */
 export const useCalls = create<Record<string, Ended[]>>(() => JSON.parse(localStorage.getItem(CALLS) ?? '{}') as Record<string, Ended[]>);
 useCalls.subscribe(all => localStorage.setItem(CALLS, JSON.stringify(all)));
@@ -64,7 +64,7 @@ const EAR = `registerProcessor('ear', class extends AudioWorkletProcessor {
 
 let end: ((why?: string) => void) | null = null;
 export const hangUp = () => end?.();
-const KEPT = 'keystone.voice';
+const KEPT = 'dezent.voice';
 /** The voice that the person chose, else the project's. */
 export const voice = () => localStorage.getItem(KEPT);
 export const chooseVoice = (name: string) => localStorage.setItem(KEPT, name);
@@ -74,7 +74,7 @@ export const mute = () => set(s => ({ muted: !s.muted, level: 0 }));
 /** `who`: as it is shown. In the open chat, else in a new one. */
 export async function startCall(who: Face, agent?: string) {
   if (get().state) return;
-  const { useIt, keepUp } = who.of === ASSISTANT ? its : main;
+  const { useIt, keepUp } = main;
   set({ ...OFF, state: 'calls', since: Date.now(), who, thread: useIt.getState().thread });
   let mic: MediaStream | undefined;
   let sound: AudioContext | undefined;

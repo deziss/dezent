@@ -1,11 +1,10 @@
 /* The person's chats: the list in the menu, and a page with all of them, those archived and the links to read one. */
-import { botOf } from '@/lib/chat';
 import { EllipsisIcon, LinkIcon, PinIcon, Undo2Icon } from 'lucide-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { call, why } from '@/lib/api';
-import { share, useAssistant, useCan, useChannels, useChats, useDo, useOwn, useParts, type ChatRow } from '@/lib/data';
+import { share, useCan, useChannels, useChats, useDo, useOwn, type ChatRow } from '@/lib/data';
 import { cn, when } from '@/lib/format';
 import { go, usePlace } from '@/lib/nav';
 import { Button, Empty, Field, Icon, Lines, Menu, Page, Pills, Row, Search, Section } from '@/ui';
@@ -133,16 +132,14 @@ function Found({ words }: { words: string }) {
   return error ? <Empty>{why(error)}</Empty> : !data ? <Lines /> : data.length ? <ChatList of={data} /> : <Empty>No chat has these words.</Empty>;
 }
 function Paged({ away }: { away: boolean }) {
-  const assistant = useAssistant(useParts()('assistant')); // its chat has its place in the menu
-  const lasting = assistant.data?.thread_id;
   const { data, error, hasNextPage, fetchNextPage, isFetching } = useInfiniteQuery({
     queryKey: ['chats', 'pages', away], initialPageParam: '',
     queryFn: ({ pageParam }) => call<{ chats: ChatRow[]; next: string | null }>(`/threads?archived=${away}${pageParam && `&after=${encodeURIComponent(pageParam)}`}`),
     getNextPageParam: last => last.next,
   });
   if (error) return <Empty>{why(error)}</Empty>;
-  if (!data || assistant.isLoading) return <Lines />;
-  const all = data.pages.flatMap(p => p.chats).filter(c => c.id !== lasting && !botOf(c.id));
+  if (!data) return <Lines />;
+  const all = data.pages.flatMap(p => p.chats);
   if (!all.length) return <Empty>{away ? 'Nothing is archived.' : 'No chats yet.'}</Empty>;
   const groups = new Map<string, ChatRow[]>();
   for (const c of all) groups.set(age(c.updated_at), [...(groups.get(age(c.updated_at)) ?? []), c]);

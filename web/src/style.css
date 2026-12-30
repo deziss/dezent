@@ -1,28 +1,25 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/hanken-grotesk/wght.css';
-@import '@fontsource/young-serif/latin.css';
-@import '@fontsource/young-serif/latin-ext.css';
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
 @source './';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* moss on stone: the page is one stone ground, what is made stands on white sheets, and one green is for what can be done */
+/* cool greys, and one blue for what can be done or goes on now; amber and red only where something needs a person */
 :root {
-  --ks-ground: #f7f8f4;
-  --ks-side: #f0f2eb;
+  --ks-ground: #fcfcfd;
+  --ks-side: #f3f5f6;
   --ks-card: #ffffff;
-  --ks-soft: #e9ede2;
-  --ks-line: #dde1d5;
-  --ks-ink: #1b201a;
-  --ks-quiet: #5a6255;
-  --ks-accent: #1f6b47;
-  --ks-accent-soft: #e2efe5;
-  --ks-warn: #865600;
-  --ks-warn-soft: #fbf0da;
-  --ks-bad: #ad2f24;
-  /* light on the edge of what stands out, and the shadow under it */
-  --ks-shine: rgb(255 255 255 / 0.28);
-  --ks-shade: 27 36 22;
+  --ks-soft: #eaeef0;
+  --ks-line: #dbe1e4;
+  --ks-ink: #171c20;
+  --ks-quiet: #56626a;
+  --ks-accent: #1b5a73;
+  --ks-accent-soft: #dfebf0;
+  --ks-warn: #875600;
+  --ks-warn-soft: #fbefd6;
+  --ks-bad: #b0362a;
+  /* the shadow under what lies over the page */
+  --ks-shade: 20 32 40;
   /* the cards of notes */
   --ks-note-red: #fbdcd5;
   --ks-note-orange: #fde5c8;
@@ -35,19 +32,18 @@
 }
 .dark {
   color-scheme: dark;
-  --ks-ground: #121510;
-  --ks-side: #0e110d;
-  --ks-card: #1c201a;
-  --ks-soft: #252a22;
-  --ks-line: #30362c;
-  --ks-ink: #eef1ea;
-  --ks-quiet: #a4ac9d;
-  --ks-accent: #86d0a1;
-  --ks-accent-soft: #1c3425;
-  --ks-warn: #e6b35a;
-  --ks-warn-soft: #33280f;
-  --ks-bad: #ff9187;
-  --ks-shine: rgb(255 255 255 / 0.4);
+  --ks-ground: #171b1f;
+  --ks-side: #121619;
+  --ks-card: #1e2328;
+  --ks-soft: #272d33;
+  --ks-line: #323a41;
+  --ks-ink: #e6eaec;
+  --ks-quiet: #9ca8b0;
+  --ks-accent: #7cc4d4;
+  --ks-accent-soft: #1d3a44;
+  --ks-warn: #e0ae5c;
+  --ks-warn-soft: #362b14;
+  --ks-bad: #f0897c;
   --ks-shade: 0 0 0;
   --ks-note-red: #5c2a24;
   --ks-note-orange: #5f3c17;
@@ -59,10 +55,14 @@
   --ks-note-pink: #5a2c45;
 }
 @theme inline {
-  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-head: 'Young Serif', ui-serif, Georgia, serif;
-  --shadow-low: 0 1px 2px rgb(var(--ks-shade) / 0.08), 0 3px 10px -6px rgb(var(--ks-shade) / 0.14);
-  --shadow-high: 0 2px 6px rgb(var(--ks-shade) / 0.06), 0 24px 56px -18px rgb(var(--ks-shade) / 0.34);
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  /* only what lies over the page has a shadow */
+  --shadow-low: 0 0 0 transparent;
+  --shadow-high: 0 1px 3px rgb(var(--ks-shade) / 0.08), 0 14px 36px -12px rgb(var(--ks-shade) / 0.28);
+  --radius-md: 5px;
+  --radius-lg: 7px;
+  --radius-xl: 9px;
+  --radius-2xl: 12px;
   --color-ground: var(--ks-ground);
   --color-side: var(--ks-side);
   --color-card: var(--ks-card);
@@ -116,35 +116,28 @@
     outline: none;
   }
 }
-/* names and greetings; the face has one weight */
+/* titles */
 .wide {
-  font-family: var(--font-head);
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-weight: 640;
+  letter-spacing: -0.015em;
 }
-/* the one thing to press: light from above, a glow in its own colour, a sweep of light under the pointer */
-.gloss {
-  position: relative;
-  overflow: hidden;
+/* the one thing to press */
+.solid {
   color: var(--ks-ground);
-  background: linear-gradient(160deg, color-mix(in oklab, var(--ks-accent) 86%, white), var(--ks-accent) 55%, color-mix(in oklab, var(--ks-accent) 88%, black));
-  box-shadow:
-    inset 0 1px 0 var(--ks-shine),
-    0 6px 16px -8px color-mix(in oklab, var(--ks-accent) 75%, transparent);
+  background: var(--ks-accent);
 }
-.gloss::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.32) 50%, transparent 65%);
-  translate: -100%;
+.solid:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ks-accent) 88%, var(--ks-ink));
 }
-/* what lies over the page lets a little of it through */
+/* what lies over the page */
 .glass {
-  background: color-mix(in oklab, var(--ks-card) 86%, transparent);
-  backdrop-filter: blur(20px) saturate(1.5);
+  background: var(--ks-card);
 }
 .nums {
+  font-variant-numeric: lining-nums;
+}
+/* only in columns: this face also widens its commas and stops with the digits, which tears words apart */
+.data-table td.text-right {
   font-variant-numeric: tabular-nums;
 }
 /* a hair, and only while the pointer is over what scrolls */
@@ -258,7 +251,7 @@
   display: inline-block;
   margin-right: 0.3em;
   padding: 0 0.6em;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--ks-soft);
   color: var(--ks-quiet);
   font-size: 12.5px;
@@ -293,51 +286,12 @@
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .gloss:hover::after {
-    translate: 100%;
-    transition: translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-  /* pictures answer the pointer, each in its own way */
-  .ks :is(button, a, [role^='menuitem']) .lucide {
-    transition:
-      rotate 0.28s cubic-bezier(0.3, 1.6, 0.5, 1),
-      translate 0.28s cubic-bezier(0.3, 1.6, 0.5, 1),
-      scale 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
-  }
-  .ks :is(button, a, [role^='menuitem']):is(:hover, [data-highlighted]) {
-    :is(.lucide-plus, .lucide-x) {
-      rotate: 90deg;
-    }
-    :is(.lucide-settings, .lucide-refresh-cw, .lucide-rotate-ccw) {
-      rotate: 60deg;
-    }
-    :is(.lucide-square-pen, .lucide-pencil, .lucide-telescope, .lucide-paperclip, .lucide-library) {
-      rotate: -10deg;
-    }
-    :is(.lucide-search, .lucide-sparkles, .lucide-bot, .lucide-folder-kanban, .lucide-messages-square, .lucide-mic, .lucide-audio-lines) {
-      scale: 1.14;
-    }
-    .lucide-arrow-up {
-      translate: 0 -2px;
-    }
-    :is(.lucide-arrow-right, .lucide-chevron-right) {
-      translate: 2px;
-    }
-    :is(.lucide-bell, .lucide-alarm-clock) {
-      animation: ring 0.5s ease-in-out;
-    }
-  }
   .rise {
     animation: rise 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
   }
   /* what opens beside the chat comes from its side */
   .beside {
     animation: beside 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-  }
-  /* the arch closes: each stone comes to its place, the middle one last */
-  .arch > * {
-    animation: laid 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
-    animation-delay: calc(var(--n) * 55ms);
   }
   .swap > * {
     transition:
@@ -347,19 +301,12 @@
   .swap > [data-off] {
     transform: scale(0.7);
   }
-  .stone {
-    animation: stone 1.8s ease-in-out infinite;
+  /* the mark writes itself, once */
+  .login {
+    animation: login 0.7s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
   }
   .busy {
     animation: busy 1.6s ease-in-out infinite;
-  }
-}
-@keyframes ring {
-  25% {
-    rotate: 14deg;
-  }
-  60% {
-    rotate: -10deg;
   }
 }
 @keyframes rise {
@@ -371,18 +318,12 @@
 @keyframes beside {
   from {
     opacity: 0;
-    transform: translateX(18px);
+    transform: translateX(10px);
   }
 }
-@keyframes laid {
+@keyframes login {
   from {
-    opacity: 0;
-    translate: 0 -10px;
-  }
-}
-@keyframes stone {
-  50% {
-    transform: translateY(-2.5px);
+    clip-path: inset(0 100% 0 0);
   }
 }
 @keyframes busy {
