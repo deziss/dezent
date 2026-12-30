@@ -42,7 +42,8 @@ const messagesOf = (t: Thread) => [
 ];
 
 const ON = ['standing', 'binders', 'requests', 'skills', 'folder', 'todos', 'notes', 'memory', 'artifacts', 'files', 'steering', 'notices', 'preferences', 'rules', 'spending', 'shares'];
-const capabilities = [...ON.map(id => ({ id, on: true, parts: null, steps: null })), { id: 'depth', on: true, parts: null, steps: ['quick', 'thorough'] }];
+const STUDIO: Record<Role, string[]> = { admin: ['agent_editing', 'mcp_editing', 'feedback_review'], builder: ['agent_editing', 'feedback_review'], user: [] };
+const capabilities = [...[...ON, ...STUDIO[me.role]].map(id => ({ id, on: true, parts: null, steps: null })), { id: 'depth', on: true, parts: null, steps: ['quick', 'thorough'] }];
 const jobs = [{ id: 'j1', name: 'Late deliveries', goal: 'Look for deliveries that are late, and tell what is new.', state: 'on', runs: 'every workday at 08:00', trouble: null, next_at: ago(-900), last_run_at: ago(540), thread_id: 'late', created_at: ago(20_000), tell: 'changes', asks: false, trigger: { kind: 'schedule', schedule: { every: 'workday', at: ['08:00'] } }, can: ['run', 'pause', 'delete'] }];
 const files = [{ path: 'Site plan.md', size: 4200, by: null, at: ago(300), as_of: null }, { path: 'Stalls 2027.csv', size: 18_400, by: 'festival', at: ago(1500), as_of: null }];
 

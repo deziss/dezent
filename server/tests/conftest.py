@@ -30,6 +30,7 @@ SERVER = os.environ.get("DEZENT_TEST_DATABASE_URL", "postgresql://dezent:dezent@
 STUDIO = Path(__file__).parents[2] / "studio"
 URL = "http://localhost:7400"
 CLIENT, SECRET = "dezent-client", "s3cret/with:signs"
+KEY = "k" * 40
 ADMIN = "boss@example.org"
 
 
@@ -39,7 +40,8 @@ def database_url() -> Iterator[str]:
     with psycopg.connect(SERVER, autocommit=True) as conn:
         conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
         url = urlsplit(SERVER)._replace(path=f"/{name}").geturl()
-        os.environ["DEZENT_DATABASE_URL"] = url  # the studio's keystone.yaml reads it there
+        os.environ["DEZENT_DATABASE_URL"] = url  # the studio's keystone.yaml reads both there
+        os.environ["DEZENT_SECRET_KEY"] = KEY
         yield url
         conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
@@ -117,7 +119,7 @@ def provider(_provider: FakeProvider) -> FakeProvider:
 
 
 def settings_for(database_url: str, **given: Any) -> Settings:
-    return Settings(**{"url": URL, "database_url": database_url, "secret_key": "k" * 40, "studio": STUDIO,
+    return Settings(**{"url": URL, "database_url": database_url, "secret_key": KEY, "studio": STUDIO,
                        "admin_emails": ADMIN, **given})
 
 
