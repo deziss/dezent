@@ -41,9 +41,9 @@ export function Instructions() {
 }
 /** What it is, what stands in the empty field, and what it does. */
 const NAMES: Record<string, [string, string, string]> = {
-  language: ['Language', 'As you write', 'Empty: bots answer in the language you write in.'],
+  language: ['Language', 'As you write', 'Empty: agents answer in the language you write in.'],
   timezone: ['Time zone', 'As the project has it', 'For times in answers, and for when jobs run.'],
-  currency: ['Currency', 'As it comes', 'For amounts that bots work out for you.'],
+  currency: ['Currency', 'As it comes', 'For amounts that agents work out for you.'],
   notify: ['When you are away', '', 'What still reaches you.'],
   quiet_hours: ['Quiet hours', '22:00-07:00', 'Nothing is sent to you between these times.'],
 };
@@ -88,7 +88,7 @@ function Appearance() {
       <div role="radiogroup" aria-label="Appearance" className="grid grid-cols-3 gap-3">
         {LOOKS.map(([id, name]) => (
           <button key={id} role="radio" aria-checked={look === id} onClick={() => (applyTheme(id), setLook(id))} className="group grid gap-2 rounded-xl text-center text-[12.5px]">
-            <span className="relative block h-24 overflow-hidden rounded-xl border-2 border-line transition-colors group-hover:border-quiet group-aria-checked:border-accent">
+            <span className="relative block aspect-[5/3] overflow-hidden rounded-xl border-2 border-line transition-colors group-hover:border-quiet group-aria-checked:border-accent">
               {(id === 'auto' ? ['light', 'dark'] : [id]).map((t, n) => <Small key={t} dark={t === 'dark'} half={n === 1} />)}
             </span>
             <span className="text-quiet group-aria-checked:font-medium group-aria-checked:text-ink">{name}</span>
@@ -99,7 +99,7 @@ function Appearance() {
   );
 }
 const Small = ({ dark, half }: { dark: boolean; half: boolean }) => {
-  const [ground, side, line, own] = dark ? ['#1c201a', '#121510', '#30362c', '#86d0a1'] : ['#ffffff', '#f7f8f4', '#dde1d5', '#1f6b47'];
+  const [ground, side, line, own] = dark ? ['#171b1f', '#121619', '#323a41', '#7cc4d4'] : ['#fcfcfd', '#f3f5f6', '#dbe1e4', '#1b5a73'];
   return (
     <svg viewBox="0 0 160 96" preserveAspectRatio="xMidYMid slice" aria-hidden className="absolute inset-0 size-full" style={half ? { clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' } : undefined}>
       <rect width="160" height="96" fill={ground} /><rect width="42" height="96" fill={side} />

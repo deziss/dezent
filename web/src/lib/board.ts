@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { call, send } from './api';
 import { client, useParts, type FolderFile } from './data';
-import { main, useRoom } from './chat';
+import { main } from './chat';
 import { beside } from './nav';
 
 /** Every chat has a board of its own: what is open on each. `there`: whether boards are drawn at all; a chat that stands
@@ -12,11 +12,7 @@ export const setOpen = (what: string | null) => {
   const { thread } = main.useIt.getState();
   if (thread) useBoard.setState(s => ({ open: { ...s.open, [thread]: what } }));
 };
-/** Whether what stands here has a board beside it. The one with the assistant has none: all of it stands in what is said. */
-export const useHasBoard = () => {
-  const { lasting } = useRoom();
-  return useParts()('board') && !lasting;
-};
+export const useHasBoard = () => useParts()('board');
 /** Opens something on the board: `page:` and its path, `made:` or `given:` and its id, or `at:` and the question whose things to go to. */
 export const show = (open: string) => {
   setOpen(open);

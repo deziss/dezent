@@ -2,14 +2,11 @@
 import { MessageSquareTextIcon, MicIcon, MicOffIcon, Minimize2Icon, PhoneOffIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { fill, hangUp, mute, useCall, type CallState } from '@/lib/call';
-import { InRoom, its, main, useChat } from '@/lib/chat';
-import { useDot } from '@/lib/companion';
-import { ASSISTANT } from '@/lib/face';
+import { useChat } from '@/lib/chat';
 import { cn, lasted } from '@/lib/format';
 import { Icon, useNow, useOver } from '@/ui';
 import { Figure, type Mood } from '@/ui/figure';
 import { doing } from './activity';
-import { Conversation } from './assistant';
 import { Chat } from './chat';
 
 const NOW: Record<CallState, string> = { calls: 'Calling', listening: 'Listening', hearing: 'Listening', thinking: 'Looking it up', speaking: 'Speaking' };
@@ -29,8 +26,7 @@ function useNowOf() {
 export function Call() {
   const on = useCall(s => !!s.state);
   const whole = useCall(s => s.whole);
-  const room = useCall(s => s.who.of) === ASSISTANT ? its : main;
-  return on && <InRoom value={room}>{whole ? <Whole /> : <Card />}</InRoom>;
+  return on && (whole ? <Whole /> : <Card />);
 }
 
 function Card() {
@@ -58,18 +54,15 @@ function Whole() {
   const { say, time, loud, mood } = useNowOf();
   const waits = useChat(s => s.thread === thread && s.waiting.length > 0);
   const [chat, setChat] = useState(false);
-  const theirs = who.of === ASSISTANT;
-  const dot = useDot();
   const box = useOver();
   useEffect(() => { if (waits) setChat(true); }, [waits]); // what waits for a yes is decided on the screen
   const theirsNow = said && state !== 'hearing'; // one line at a time: who speaks now, or spoke last
   return (
-    <dialog ref={box} tabIndex={-1} style={dot} onClose={() => fill(false)} aria-label={`Call with ${who.name}`} onCancel={e => (e.preventDefault(), fill(false))} className="ks rise m-0 h-dvh outline-none max-h-none w-screen max-w-none overflow-hidden bg-ground open:flex">
+    <dialog ref={box} tabIndex={-1} onClose={() => fill(false)} aria-label={`Call with ${who.name}`} onCancel={e => (e.preventDefault(), fill(false))} className="ks rise m-0 h-dvh outline-none max-h-none w-screen max-w-none overflow-hidden bg-ground open:flex">
       <div className={cn('relative flex min-w-0 flex-1 flex-col', chat && 'max-lg:hidden')}>
         <Icon name="Make it small, the call goes on" className="absolute top-3 right-3 z-10" onClick={() => fill(false)}><Minimize2Icon /></Icon>
         <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pt-[max(4rem,11svh)] text-center">
           <span aria-hidden className="relative grid size-[clamp(11rem,38svh,20rem)] shrink-0 place-items-center">
-            <i className={cn('absolute inset-0 rounded-full blur-3xl transition-[scale,opacity] duration-200 dark:brightness-50', theirs ? 'bg-(--dot)' : 'bg-accent')} style={{ scale: `${0.75 + loud * 0.4}`, opacity: 0.12 + loud * 0.45 }} />
             <span className="relative size-[80%] transition-[scale] duration-150 [&>svg]:size-full" style={{ scale: `${1 + loud * 0.06}` }}><Figure of={who.of} mood={mood} size={256} /></span>
           </span>
           <h1 className="wide mt-4 text-2xl font-semibold">{who.name}</h1>
@@ -89,7 +82,7 @@ function Whole() {
       {chat && (
         <aside aria-label="The conversation" className="relative flex min-h-0 w-full shrink-0 flex-col border-l bg-ground lg:w-[clamp(24rem,34vw,34rem)]">
           <Icon name="Close the conversation" className="absolute top-3 right-3 z-10" onClick={() => setChat(false)}><XIcon /></Icon>
-          {theirs ? <Conversation plain /> : <Chat />}
+          <Chat />
         </aside>
       )}
     </dialog>

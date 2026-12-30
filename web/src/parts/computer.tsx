@@ -5,9 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { call, send, why } from '@/lib/api';
 import { useChat } from '@/lib/chat';
 import { config } from '@/lib/config';
-import { useDot } from '@/lib/companion';
 import { useCan, useComputer, useDo, useParts, type ComputerState } from '@/lib/data';
-import { ASSISTANT, useFace } from '@/lib/face';
 import { cn } from '@/lib/format';
 import { Button, Empty, Icon, Lines, Pills, Sure } from '@/ui';
 import { useWanted } from './alerts';
@@ -47,9 +45,6 @@ function Live({ of, terminal }: { of?: string; terminal?: () => void }) {
   const thread = of ?? open;
   const at = thread ? `?thread_id=${thread}` : '';
   const act = useDo();
-  const face = useFace();
-  const its = face.of === ASSISTANT && face.name;
-  const dot = useDot();
   const wanted = useWanted();
   const last = useChat(s => (s.live ? s.runs[s.live.question]?.computer : undefined));
   const works = !!last;
@@ -64,13 +59,13 @@ function Live({ of, terminal }: { of?: string; terminal?: () => void }) {
       <div className="grid min-h-72 place-content-center justify-items-center gap-2 rounded-xl border border-dashed p-6 text-center">
         <MonitorOffIcon className="size-7 text-quiet" />
         <p className="font-medium">The computer is switched off</p>
-        <p className="max-w-xs text-pretty text-quiet">It comes on when a bot needs a website.</p>
+        <p className="max-w-xs text-pretty text-quiet">It comes on when an agent needs a website.</p>
         <Button className="mt-2" onClick={() => void hand('person')}>Switch it on</Button>
       </div>
     );
   return (
     <div className="grid gap-3">
-      <div className={cn(its && 'rounded-2xl bg-(--dot) p-2.5')} style={dot}>{data.shows ? <Screen key={thread} at={at} mine={mine} /> : (
+      <div>{data.shows ? <Screen key={thread} at={at} mine={mine} /> : (
         <div className="grid aspect-[16/10] place-content-center justify-items-center gap-2 rounded-xl border border-dashed bg-soft/50 p-6 text-center">
           {works ? <TerminalIcon className="busy size-7 text-accent" /> : <MonitorIcon className="size-7 text-quiet" />}
           <p className="font-medium">{works ? 'At work in the terminal' : 'No page is open'}</p>
@@ -80,8 +75,8 @@ function Live({ of, terminal }: { of?: string; terminal?: () => void }) {
       )}</div>
       <div className="flex flex-wrap items-center gap-2">
         <p role="status" className="mr-auto min-w-0 flex-1 basis-44">
-          <span className="flex items-center gap-2 font-medium"><i className={cn('size-2 rounded-full bg-accent', (mine || needs) && 'bg-warn', works && !mine && 'busy')} />{mine ? 'You have it' : needs ? `${needs.title} asks for a human` : its ? `${its} has control` : works ? 'A bot is using it' : 'Ready for the bots'}</span>
-          <span className="block text-[12.5px] text-pretty text-quiet">{mine ? 'The bots wait, and see nothing of what you do.' : needs ? 'Take over, get past it, and give it back.' : data.shows ? 'You are watching. Sign-ins and files stay for next time.' : 'The browser opens when a bot needs a page, or when you take over.'}</span>
+          <span className="flex items-center gap-2 font-medium"><i className={cn('size-2 rounded-full bg-accent', (mine || needs) && 'bg-warn', works && !mine && 'busy')} />{mine ? 'You have it' : needs ? `${needs.title} asks for a human` : works ? 'An agent is using it' : 'Ready for the agents'}</span>
+          <span className="block text-[12.5px] text-pretty text-quiet">{mine ? 'The agents wait, and see nothing of what you do.' : needs ? 'Take over, get past it, and give it back.' : data.shows ? 'You are watching. Sign-ins and files stay for next time.' : 'The browser opens when an agent needs a page, or when you take over.'}</span>
         </p>
         {mine
           ? <Button look="solid" onClick={() => void hand('agent')}>Give it back</Button>

@@ -23,17 +23,17 @@ export function HelpersLine({ open }: { open: boolean }) {
   const all = crew(run);
   const ready = through(run, all);
   return (
-    <button onClick={() => go({ panel: 'helpers' })} className="rise flex h-9 max-w-full items-center gap-2.5 justify-self-start rounded-full border bg-card pr-4 pl-2.5 text-[12.5px] hover:bg-soft">
+    <button onClick={() => go({ panel: 'helpers' })} className="rise flex h-9 max-w-full items-center gap-2.5 justify-self-start rounded-lg border bg-card pr-4 pl-2.5 text-[12.5px] hover:bg-soft">
       <Faces of={working} />
       <span className="truncate">
         <b className="font-semibold">{count(working.length, 'helper')} at work</b>
-        {all.length > working.length && <span className="nums text-quiet"> · {ready} of {all.length} ready</span>}
+        {all.length > working.length && <span className="nums text-quiet">, {ready} of {all.length} ready</span>}
       </span>
     </button>
   );
 }
 const Faces = ({ of }: { of: Helper[] }) => (
-  <span aria-hidden className="flex -space-x-1">{of.slice(0, 5).map(h => <Figure key={h.call} of={h.member} piece={h.label} mood="working" size={20} />)}</span>
+  <span aria-hidden className="flex gap-1">{of.slice(0, 5).map(h => <Figure key={h.call} of={h.member} piece={h.label} mood="working" size={20} />)}</span>
 );
 
 export function Helpers() {

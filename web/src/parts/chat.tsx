@@ -1,6 +1,6 @@
 /* One chat: the questions, what is done for them, and the answers. */
 import {
-  AlarmClockIcon, ArrowDownIcon, ArrowRightIcon, BellIcon, BookOpenIcon, BotIcon, CheckIcon, ChevronRightIcon, CopyIcon, FolderIcon, MessageSquareIcon,
+  AlarmClockIcon, ArrowDownIcon, ArrowRightIcon, BellIcon, BookOpenIcon, BotIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, FolderIcon, MessageSquareIcon,
   PaperclipIcon, PencilIcon, PlugIcon, RotateCcwIcon, ShieldCheckIcon, TriangleAlertIcon, VenetianMaskIcon,
 } from 'lucide-react';
 import { memo, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -16,8 +16,6 @@ import { go } from '@/lib/nav';
 import { crew, type Came, type Run } from '@/lib/run';
 import { Area, Button, Empty, Icon, Lines, Menu, useNow } from '@/ui';
 import { Figure } from '@/ui/figure';
-import { Dress } from './looks';
-import { Arch, Mark } from '@/ui/mark';
 import { doing } from './activity';
 import { Answer } from './answer';
 import { Asking } from './asking';
@@ -260,7 +258,7 @@ export function CameOf({ it }: { it: Came }) {
       );
     case 'agent':
       return (
-        <Line icon={<BotIcon />} end={it.how !== 'deleted' && has('agents') && <Button small onClick={() => go({ page: 'agents' })}>See it</Button>}>
+        <Line icon={<BotIcon />} end={undefined}>
           {it.name} {MADE[it.how]}.
         </Line>
       );
@@ -331,34 +329,32 @@ function Work({ run, live }: { run: Run; live: boolean }) {
   );
 }
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-}
 function Welcome() {
   const { data: all } = useAgents();
   const chosen = useChat(s => s.agent);
-  const agents = all && [...all].sort((a, b) => Number(b.name === chosen) - Number(a.name === chosen));
+  const who = all?.find(a => a.name === chosen) ?? all?.[0];
   const has = useParts();
   const act = useDo();
   const { data: waits = [] } = useWaiting();
   const own = useChat(s => s.own);
   const secret = useChat(s => s.secret);
   const project = useChat(s => s.project);
-  const who = own?.name ?? agents?.[0]?.name;
   const starters = own || project ? [] : (config().starters ?? []);
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="m-auto grid w-full max-w-[48rem] grid-cols-1 gap-6 py-10">
-        <header className="grid justify-items-center gap-2 px-6 text-center">
-          {who ? <Arch><Dress of={who} label={own?.name ?? agents![0].label}><button aria-label="Choose another character" title="Choose another character" className="rounded-xl transition-transform hover:scale-[1.03]"><Figure of={who} mood="idle" size={104} /></button></Dress></Arch> : <Mark size={56} />}
-          <h1 className="wide mt-3 text-[32px] leading-tight max-sm:text-[28px]">{own?.name ?? (chosen && chosen !== all?.[0]?.name ? agents?.[0]?.label : undefined) ?? greeting()}</h1>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="mx-auto grid w-full max-w-[48rem] grid-cols-1 gap-4 pt-[max(1.5rem,18dvh)] pb-10">
+        <header className="grid gap-1.5 px-5">
+          {who && !own && all && all.length > 1
+            ? <Menu align="start" choices={all.map(a => ({ say: <><Figure of={a.name} size={20} /> {a.label}</>, about: a.description.replace(/ - /g, ': '), on: a.name === who.name, go: () => main.useIt.setState({ agent: a.name }) }))}>
+                <button title="Choose another agent" className="-ml-2 flex items-center gap-3 justify-self-start rounded-lg px-2 py-1 text-left hover:bg-soft"><Figure of={who.name} size={30} /><h1 className="wide text-[24px] leading-tight">{who.label}</h1><ChevronDownIcon className="size-4 text-quiet" /></button>
+              </Menu>
+            : <span className="flex items-center gap-3 py-1">{(own || who) && <Figure of={own?.name ?? who!.name} size={30} />}<h1 className="wide text-[24px] leading-tight">{own?.name ?? who?.label}</h1></span>}
+          {!own && who && <p className="line-clamp-3 max-w-[62ch] text-pretty text-quiet">{who.description.replace(/ - /g, ': ')}</p>}
           {secret && <p className="text-pretty text-quiet">Private: nothing of this chat is remembered.</p>}
           {project && <p className="text-quiet">In the project “{project.name}”</p>}
         </header>
         <Composer />
-        <ul aria-label="Suggested questions" className="grid px-4">
+        <ul aria-label="Suggested questions" className="grid px-2">
           {has('needs') && !own && waits.slice(0, 2).map(w => (
             <li key={w.id}><Starter icon={<BellIcon />} go={() => (w.kind === 'chat' ? go({ chat: w.id }) : go({ page: 'needs' }))}>{w.title} <span className="block text-[12.5px] text-quiet">Waits for you</span></Starter></li>
           ))}
@@ -366,7 +362,6 @@ function Welcome() {
             <li key={s}><Starter icon={<ArrowRightIcon />} go={() => void act(async () => ask(s, { agent: chosen ?? (await firstAgent()) }))}>{s}</Starter></li>
           ))}
         </ul>
-      </div>
       </div>
     </div>
   );

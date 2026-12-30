@@ -55,7 +55,7 @@ function Window({ spots }: { spots: Spot[] }) {
   const close = () => useFind.setState({ open: false });
   const inChats: Found[] = said.length > 1 ? (hits ?? []) : chats.filter(c => c.title.toLowerCase().includes(said)).slice(0, 7);
   const lines: Line[] = [
-    { id: 'new', group: '', Icon: SquarePenIcon, name: text.trim() ? <>Ask “{text.trim()}”</> : 'New chat', go: () => { newChat(); go({ page: 'chat', chat: null, panel: null }); if (text.trim()) sessionStorage.setItem('keystone.typed.new', text.trim()); } },
+    { id: 'new', group: '', Icon: SquarePenIcon, name: text.trim() ? <>Ask “{text.trim()}”</> : 'New chat', go: () => { newChat(); go({ page: 'chat', chat: null, panel: null }); if (text.trim()) sessionStorage.setItem('dezent.typed.new', text.trim()); } },
     ...spots.filter(s => said && `${s.name} ${s.words ?? ''}`.toLowerCase().includes(said)).slice(0, 6).map(s => ({ id: s.name, group: 'Go to', Icon: s.Icon, name: s.name, go: s.go })),
     ...inChats.slice(0, 12).map(c => ({
       id: c.id, group: 'Chats', Icon: MessageSquareIcon, name: c.title, end: when(c.updated_at),
@@ -90,7 +90,7 @@ function Window({ spots }: { spots: Spot[] }) {
         ))}
         {said.length > 1 && hits && !inChats.length && <li className="px-3 py-3 text-quiet">No chat has these words.</li>}
       </ul>
-      <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2.5 text-[12.5px] text-quiet max-sm:hidden">{KEYS.map(([key, what]) => <span key={key}><kbd className="font-medium text-ink">{MAC ? key : key.replace('⌘', 'Ctrl ')}</kbd> {what}</span>)}</footer>
+      <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2.5 text-[12.5px] text-quiet max-sm:hidden">{KEYS.map(([key, what]) => <span key={key}><kbd className="font-sans font-medium text-ink">{MAC ? key : key.replace('⌘', 'Ctrl ')}</kbd> {what}</span>)}</footer>
     </dialog>
   );
 }

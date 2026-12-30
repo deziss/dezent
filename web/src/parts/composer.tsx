@@ -6,8 +6,7 @@ import { toast } from 'sonner';
 import { startCall, useCall } from '@/lib/call';
 import { main, useChat, useRoom, type Queued } from '@/lib/chat';
 import { depthChoices, firstAgent, RESEARCH, useAgents, useCan, useDepths, useDo, useParts, useResearch } from '@/lib/data';
-import { UNNAMED } from '@/lib/companion';
-import { ASSISTANT, useFace } from '@/lib/face';
+import { useFace } from '@/lib/face';
 import { cn, plain, size, words } from '@/lib/format';
 import { usePlace } from '@/lib/nav';
 import { Button, CHOICE, Icon, Menu, useNow, type Choice } from '@/ui';
@@ -22,7 +21,7 @@ type Named = Choice & { name: string };
 
 /** `over`: files are held over the chat and can be let go. */
 export function Composer({ over }: { over?: boolean }) {
-  const { ask, steer, stop, answerNow, useWords, lasting, with: with_room } = useRoom();
+  const { ask, steer, stop, answerNow, useWords } = useRoom();
   const { live, thread, agent: with_ } = useChat(useShallow(s => ({ live: s.live, thread: s.thread, agent: s.agent })));
   const run = useChat(lastRun);
   const { data: agents = [] } = useAgents();
@@ -34,7 +33,7 @@ export function Composer({ over }: { over?: boolean }) {
   const ended = useCall(s => s.ended);
   const own = useChat(s => s.own);
   // what is typed waits in its chat until it is sent
-  const place = `keystone.typed.${thread ?? own?.id ?? 'new'}`;
+  const place = `dezent.typed.${thread ?? own?.id ?? 'new'}`;
   const [text, write] = useState('');
   const setText = (to: string | ((was: string) => string)) => write(was => {
     const now = typeof to === 'string' ? to : to(was);
@@ -46,8 +45,7 @@ export function Composer({ over }: { over?: boolean }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const [records, setRecords] = useState(false);
   const [hurried, setHurried] = useState<string>();
-  const steps = useDepths();
-  const depths = lasting ? [] : steps; // it finds out itself how much a thing needs
+  const depths = useDepths();
   const canSearch = useResearch();
   const project = useChat(s => s.project);
   const { data: projects = [] } = useProjects();
@@ -68,8 +66,6 @@ export function Composer({ over }: { over?: boolean }) {
   const attach = (more: Iterable<File> | null | undefined) => can('files') && setFiles(was => [...was, ...(more ?? [])]);
   const agent = with_ || agents[0]?.name;
   const typed = !!text.trim();
-  /** In a bot's chat an empty line is for talking. */
-  const calling = with_room === 'bot' && has('voice') && can('calls') && !calls && !live && !typed && !files.length;
   const [at, setAt] = useState(0);
   const [shut, setShut] = useState(false);
   const now = useNow(!!live);
@@ -116,14 +112,14 @@ export function Composer({ over }: { over?: boolean }) {
     if (!(await act(() => steer(said)))) toast('The answer was ready before it could read that. It stands over the line now.');
   };
   const small = !matchMedia('(min-width: 40rem)').matches; // there the depth has no room in the line
-  const plus = !records && more.length > 0 && <Menu align="start" choices={small && deeper.length ? [...more, { say: `Depth: ${depth && depth !== RESEARCH ? words(depth) : 'Normal'}`, of: deeper }] : more}><Icon name="Add files, or look deeper" className="rounded-full"><PlusIcon /></Icon></Menu>;
+  const plus = !records && more.length > 0 && <Menu align="start" choices={small && deeper.length ? [...more, { say: `Depth: ${depth && depth !== RESEARCH ? words(depth) : 'Normal'}`, of: deeper }] : more}><Icon name="Add files, or look deeper"><PlusIcon /></Icon></Menu>;
   return (
     <div className="mx-auto grid w-full max-w-[48rem] grid-cols-1 gap-2 px-4 pb-4" onDragOver={e => e.preventDefault()}>
       {over && can('files') && <div onDragOver={e => e.preventDefault()} onDrop={e => (e.preventDefault(), attach(e.dataTransfer.files))} className="absolute inset-2 z-30 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-ground/90 text-lg font-medium">Drop the files here</div>}
-      {has('helpers') && !lasting && <HelpersLine open={panel === 'helpers'} />}
+      {has('helpers') && <HelpersLine open={panel === 'helpers'} />}
       <InLine />
       <form
-        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1 rounded-[1.75rem] border bg-card p-2 shadow-low transition focus-within:border-quiet/40 focus-within:shadow-high"
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1 rounded-xl border bg-card p-1.5 shadow-low transition focus-within:border-accent/60"
         onSubmit={e => (e.preventDefault(), send())}
         onDragOver={e => e.preventDefault()}
         onDrop={e => (e.preventDefault(), attach(e.dataTransfer.files))}
@@ -172,9 +168,9 @@ export function Composer({ over }: { over?: boolean }) {
           aria-label="Your question"
           aria-controls={reached.length ? 'reached' : undefined}
           aria-activedescendant={reached.length ? `reached-${nr}` : undefined}
-          placeholder={live ? 'Ask the next thing, or add something to this' : depth === RESEARCH ? 'What should be looked into?' : face.of === ASSISTANT ? `Message ${face.name === UNNAMED ? 'your assistant' : face.name}` : lasting ? `Message ${face.name}` : 'Ask something'}
+          placeholder={live ? 'Ask the next thing, or add something to this' : depth === RESEARCH ? 'What should be looked into?' : face.name ? `Ask ${face.name}` : 'Ask something'}
           rows={1}
-          className="field-sizing-content max-h-48 min-h-10 w-full resize-none bg-transparent py-2 pr-2 pl-1 text-base placeholder:text-quiet"
+          className="field-sizing-content max-h-48 min-h-9 w-full resize-none bg-transparent py-1 pr-2 pointer-coarse:py-2 pl-1 text-base placeholder:text-quiet"
         />
         <div className={cn('flex items-center gap-1', records && 'col-span-2')}>
           {!records && depth === RESEARCH && (
@@ -183,22 +179,22 @@ export function Composer({ over }: { over?: boolean }) {
           {!records && !live && depth !== RESEARCH && deeper.length > 0 && (
             <Menu choices={deeper}><Button small look="quiet" aria-label={`How deep it looks: ${depth ? words(depth) : 'Normal'}`} className="max-sm:hidden">{depth ? words(depth) : 'Normal'} <ChevronDownIcon className="size-3.5!" /></Button></Menu>
           )}
-          <span className={cn('ml-auto flex items-center gap-1 [&_button]:rounded-full', records && 'flex-1')}>
+          <span className={cn('ml-auto flex items-center gap-1', records && 'flex-1')}>
             {!records && long && !typed && can('steering') && (
               <Button small className="rise" title="Stop looking, and answer with what it has" onClick={() => (setHurried(live.run), void act(answerNow))}>Answer now</Button>
             )}
             {has('voice') && !calls && !(live && typed) && (
               <Dictate busy={setRecords} write={said => (setText(was => (was.trim() ? `${was.trimEnd()} ${said}` : said)), setTimeout(() => box.current?.focus()))} />
             )}
-            {!records && has('voice') && can('calls') && !lasting && !calls && !live && !typed && (
+            {!records && has('voice') && can('calls') && !calls && !live && !typed && (
               <Icon name="Call" onClick={() => void startCall(face, agent)}><AudioLinesIcon /></Icon>
             )}
             {!records && live && typed && can('steering') && (
               <Icon name="Send it into this answer" onClick={() => void into()}><CornerDownRightIcon /></Icon>
             )}
-            {!records && calling ? <Icon name={`Call ${face.name}`} look="solid" onClick={() => void startCall({ of: face.of, name: face.name }, agent)}><AudioLinesIcon /></Icon> : !records && (
+            {!records && (
               <span className="swap">
-                <Icon name="Ask" type="submit" look="solid" className={face.of === ASSISTANT ? 'bg-(--dot) text-[#1d1712] hover:bg-(--dot)/85' : undefined} disabled={!typed} data-off={live && !typed ? '' : undefined} inert={!!live && !typed}><ArrowUpIcon /></Icon>
+                <Icon name="Ask" type="submit" look="solid" disabled={!typed} data-off={live && !typed ? '' : undefined} inert={!!live && !typed}><ArrowUpIcon /></Icon>
                 <Icon name="Stop" look="solid" data-off={live && !typed ? undefined : ''} inert={!(live && !typed)} onClick={() => void act(stop)}><SquareIcon className="size-3! fill-current" /></Icon>
               </span>
             )}

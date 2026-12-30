@@ -103,7 +103,7 @@ function Draft({ of }: { of: Waiting }) {
   const SAYS: Record<string, string> = { name: 'Name', does: 'Does', instructions: 'Goes about it', tools: 'May use', depth: 'Looks', jobs: 'By itself' };
   const options = (of.value.options as string[] | undefined) ?? [];
   return (
-    <Card aria-label="A bot of your own" className="max-w-[34rem] justify-self-start">
+    <Card aria-label="An agent of your own" className="max-w-[34rem] justify-self-start">
       <p className="flex items-center gap-2 font-medium"><BotIcon className="size-[18px] text-accent" />{String(of.value.question)}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-lg bg-side px-3.5 py-2.5">
         {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-quiet">{SAYS[k] ?? words(k)}</dt><dd className="whitespace-pre-wrap wrap-anywhere">{v}</dd></div>)}
@@ -194,7 +194,7 @@ function Yours({ of }: { of: Waiting }) {
         {wall?.site ? `${wall.site} ${WANTS[wall.wants] ?? WANTS.other}` : 'The computer is yours for a moment'}
       </p>
       <p className="text-pretty">{String(of.value.question)}</p>
-      <p className="text-[12.5px] text-quiet">The bot sees nothing of what you do there.</p>
+      <p className="text-[12.5px] text-quiet">The agent sees nothing of what you do there.</p>
       <div className="flex flex-wrap gap-2">
         <Button look="solid" onClick={() => go({ panel: 'computer' })}>Open the computer</Button>
         <Button onClick={() => void reply(of, done)}>{done}</Button>

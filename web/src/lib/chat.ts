@@ -1,12 +1,10 @@
-/* A chat that is open: its messages, the record of each question, what waits for the person, and the queue. Several are
-   open at a time: the one on the page, the lasting one with the person's assistant, and that with the bot one looks at. */
+/* The chat that is open: its messages, the record of each question, what waits for the person, and the queue. */
 import { createContext, use } from 'react';
 import { create } from 'zustand';
 import { call, Refused, send, why } from './api';
-import { config } from './config';
 import { go } from './nav';
 import { add, newRun, stopped, type Run, type Waiting } from './run';
-import { events, nameOf, type StreamEvent, type Told } from './stream';
+import { events, nameOf, type StreamEvent } from './stream';
 
 export interface Message {
   id: string;
@@ -72,12 +70,6 @@ export interface Asked {
 /** Called with the name of each event of an answer, and without one when the answer is over: lists may have changed. */
 let changed: (event?: string) => void = () => {};
 export const onChange = (tell: typeof changed) => void (changed = tell);
-/** What the person has open while they ask their assistant, and what it can open for them. */
-export interface Screen { at: string; shows?: string; places: string[] }
-let screen = (): Screen | undefined => config().screen?.();
-let opens = (place: string): void => config().open?.(place);
-export const onScreen = (tell: typeof screen, open: typeof opens) => void ([screen, opens] = [tell, open]);
-
 export const useJump = create<{ to: string | null }>(() => ({ to: null }));
 /** The message to go to as soon as its chat is open. */
 export const jump = (to: string | null = null) => useJump.setState({ to });
@@ -94,15 +86,11 @@ function withNews(before: Message[], now: Message[]) {
   return out.map(m => ({ ...m, at: m.at ?? known.get(m.id)?.at, name: m.name ?? known.get(m.id)?.name }));
 }
 
-/** `with_`: whose lasting chat it is, which `from` reads with the news in it. Without them it is any chat. */
-function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
-  const lasting = !!with_;
+function room() {
   const useIt = create<Chat>(() => EMPTY);
   const { getState: get, setState: set } = useIt;
   /** Words that are put into the line for the person to go on with. */
   const useWords = create<{ text: string; /** What the next question is about. */ quote: string }>(() => ({ text: '', quote: '' }));
-  /** The runs that were begun on this page. */
-  const ours = new Set<string>();
 
   const patch = (question: string, change: (r: Run) => Run) =>
     set(s => ({ runs: { ...s.runs, [question]: change(s.runs[question] ?? newRun(question)) } }));
@@ -127,8 +115,7 @@ function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
   async function read(thread: string) {
     type Kept = { messages: Message[]; waiting: Waiting[]; running: string | null; incognito?: boolean };
     type Summary = { agent: string; run_id: string | null; status: string | null; own_agent?: string | null };
-    const its = from ? await call<Kept & Summary & { thread_id: string }>(from(thread)) : null;
-    const [kept, summary]: [Kept, Summary] = its ? [its, { ...its, status: null }] : await Promise.all([
+    const [kept, summary] = await Promise.all([
       call<Kept>(`/threads/${thread}/messages`),
       call<Summary>(`/threads/${thread}`),
     ]);
@@ -139,7 +126,7 @@ function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
     // a question that failed before it was begun is kept nowhere
     const problem = !kept.messages.length && summary.status === 'failed' ? 'This question could not be worked on. Please ask it again.' : null;
     set({ messages: kept.messages, waiting: kept.waiting, agent: summary.agent, secret: !!kept.incognito, loading: false, problem });
-    if (kept.messages.length || !lasting) void readQueue(thread);
+    void readQueue(thread);
     const question = kept.messages.findLast(m => m.role === 'user')?.id;
     if (kept.running && !get().live) void attach(thread, kept.running, question ?? kept.running.replace(/^q-/, ''));
   }
@@ -181,7 +168,7 @@ function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
       pending = [];
       if (hangUp.signal.aborted || !those.length) return;
       patch(question, r => those.reduce((was, [nr, e]) => add(was, e, nr), r));
-      for (const [, e] of those) heard(thread, run, e);
+      for (const [, e] of those) heard(thread, e);
     };
     const isOver = () => (flush(), get().runs[question]?.state !== 'working');
     for (let tries = 0; !hangUp.signal.aborted; tries++) {
@@ -217,13 +204,11 @@ function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
     patch(question, r => ({ ...r, state: 'failed', endedAt: r.clock, error: why(e) }));
 
   /** What an event means for more than the record. */
-  function heard(thread: string, run: string, e: StreamEvent) {
+  function heard(thread: string, e: StreamEvent) {
     if (get().thread !== thread) return;
     const name = nameOf(e);
     // the snapshot has no news and no times: what is known of them stays, in its place
     if (name === 'MESSAGES_SNAPSHOT') set(s => ({ messages: withNews(s.messages, e.messages as Message[]) }));
-    // only what was asked on this page moves it, and not what is read again later
-    if (name === 'screen.open' && ours.has(run)) opens(String((e.value as Told).data.place));
     changed(name);
   }
 
@@ -254,7 +239,6 @@ function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
     const json = {
       threadId: thread, runId: run, state: {}, messages: [], tools: [], context: [], forwardedProps: {}, ...more,
     };
-    ours.add(run);
     return follow(thread, question, run, (after, signal) =>
       after || get().runs[question]?.seen
         ? send(`/threads/${thread}/runs/${run}/stream?after=${after}`, { signal })
@@ -283,7 +267,7 @@ function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
     patch(run, () => newRun(run));
     await start(thread, get().agent ?? agent, run, run, {
       messages: [message],
-      forwardedProps: { ...(spoken && { spoken }), ...(depth && { depth }), ...(secret && { incognito: true }), ...(with_ === 'assistant' && { screen: screen() }) },
+      forwardedProps: { ...(spoken && { spoken }), ...(depth && { depth }), ...(secret && { incognito: true }) },
     });
   }
 
@@ -351,15 +335,11 @@ function room(with_?: 'assistant' | 'bot', from?: (thread: string) => string) {
     await read(thread!);
   }
 
-  return { lasting, with: with_, read, useIt, useWords, newChat, openChat, readRecord, keepUp, ask, again, reply, stop, stopHelper, steer, answerNow, readQueue, queue, unread };
+  return { read, useIt, useWords, newChat, openChat, readRecord, keepUp, ask, again, reply, stop, stopHelper, steer, answerNow, readQueue, queue, unread };
 }
 type Room = ReturnType<typeof room>;
-/** The chat on the page, the one with the assistant, and the one with the bot whose page is open. */
+/** The chat on the page. */
 export const main = room();
-export const its = room('assistant', () => '/assistant');
-export const theirs = room('bot', thread => `/own-agents/${botOf(thread)}/chat`);
-/** The bot whose lasting chat this is: its id is the bot's own, with a number once one before it was deleted. */
-export const botOf = (thread: string) => /^bot-([^-]+)(-\d+)?$/.exec(thread)?.[1];
 export const { newChat, openChat, readRecord, ask, reply, stop, stopHelper, steer } = main;
 
 /** Which of them the parts under it belong to. */

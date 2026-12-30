@@ -1,4 +1,5 @@
-/* Where the person is: a page, a chat, and what stands beside it. It lives in the address, so a link leads back. */
+/* Where the person is: a page, a chat, and what stands beside it. Each has an address of its own, so a link leads back. */
+import { createBrowserHistory } from '@tanstack/react-router';
 import { create } from 'zustand';
 
 export interface Place {
@@ -6,27 +7,54 @@ export interface Place {
   chat: string | null;
   /** The panel beside the chat, or none. */
   panel: string | null;
-  /** The agent that is open on the page of agents: the id of a person's own, or the name of one of the project. */
-  agent: string | null;
-  /** What is open in the settings, which stand over the page. */
+  /** The page of the settings that is open. */
   settings: string | null;
 }
-const read = (): Place => {
-  const at = new URLSearchParams(location.search);
-  return { page: at.get('page') ?? 'chat', chat: at.get('chat'), panel: at.get('panel'), agent: at.get('agent'), settings: at.get('settings') };
+/** The address of each page. A chat and a page of the settings have their name behind it. */
+export const PATHS: Record<string, string> = {
+  chats: '/chats', agents: '/agents', apps: '/apps', runs: '/runs', tests: '/tests', jobs: '/jobs', away: '/jobs/away',
+  folder: '/library/files', notes: '/library/notes', todos: '/library/todos', projects: '/library/projects', needs: '/needs', requests: '/needs/requests', login: '/login',
 };
+const PAGES = new Map(Object.entries(PATHS).map(([page, path]) => [path, page]));
+
+export function placeOf(path: string, search = ''): Place {
+  const none = { chat: null, panel: null, settings: null };
+  const [, first, second] = path.split('/');
+  if (first === 'settings') return { ...none, page: 'settings', settings: second ? decodeURIComponent(second) : 'general' };
+  if (!first || first === 'chat') return { ...none, page: 'chat', chat: second ? decodeURIComponent(second) : null, panel: new URLSearchParams(search).get('panel') };
+  return { ...none, page: PAGES.get(path.replace(/\/+$/, '')) ?? first };
+}
+export function addressOf({ page, chat, panel, settings }: Place) {
+  if (page === 'settings') return `/settings/${settings ?? 'general'}`;
+  if (page !== 'chat') return PATHS[page] ?? '/';
+  return `${chat ? `/chat/${encodeURIComponent(chat)}` : '/'}${panel ? `?panel=${encodeURIComponent(panel)}` : ''}`;
+}
+
+/** Where `go` leads from `was`: what is not said stays, as long as it belongs to the page. */
+export function next(was: Place, to: Partial<Place>): Place {
+  const page = to.settings ? 'settings' : (to.page ?? (to.chat ? 'chat' : was.page));
+  const inChat = page === 'chat';
+  const before = was.page === 'chat' ? was : null;
+  return {
+    page,
+    chat: inChat ? (to.chat !== undefined ? to.chat : (before?.chat ?? null)) : null,
+    panel: inChat ? (to.panel !== undefined ? to.panel : (before?.panel ?? null)) : null,
+    settings: page === 'settings' ? (to.settings ?? was.settings) : null,
+  };
+}
+
+/** The router reads the same one (router.tsx). */
+export const address = createBrowserHistory();
+const read = () => placeOf(address.location.pathname, address.location.search);
 export const usePlace = create<Place>(read);
+address.subscribe(() => usePlace.setState(read()));
 
 export function go(to: Partial<Place>, { replace = false } = {}) {
-  const next = { ...usePlace.getState(), ...(to.page && to.page !== 'agents' && { agent: null }), ...to };
-  usePlace.setState(next);
-  const at = new URLSearchParams(location.search);
-  for (const [name, value] of Object.entries({ ...next, page: next.page === 'chat' ? null : next.page }))
-    if (value) at.set(name, value);
-    else at.delete(name);
-  const address = `${location.pathname}${at.size ? `?${at}` : ''}`;
-  history[replace ? 'replaceState' : 'pushState'](null, '', address);
+  const place = next(usePlace.getState(), to);
+  usePlace.setState(place);
+  const at = addressOf(place);
+  if (at === address.location.pathname + address.location.search) return;
+  address[replace ? 'replace' : 'push'](at);
 }
 export const beside = (panel: string | null) => go({ panel }, { replace: true });
 export const toChat = (chat: string, panel: string | null = null) => go({ page: 'chat', chat, panel });
-addEventListener('popstate', () => usePlace.setState(read()));

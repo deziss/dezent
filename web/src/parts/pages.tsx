@@ -54,7 +54,7 @@ export function Needs() {
   );
 }
 
-const LOOKED = 'keystone.looked';
+const LOOKED = 'dezent.looked';
 export function Away() {
   const act = useDo();
   // since when: the last time this page was open, at least a day
@@ -135,7 +135,7 @@ export function JobList({ of }: { of: Job[] }) {
           key={j.id}
           icon={j.state === 'paused' ? <CirclePauseIcon /> : <AlarmClockIcon />}
           title={j.name}
-          say={<>{[SAYS[j.state], here(j.runs), j.trouble].filter(Boolean).join(' · ')}
+          say={<>{[SAYS[j.state], here(j.runs), j.trouble].filter(Boolean).join(', ')}
             {(open === j.id || j.state === 'proposed') && <span className="rise block pt-1.5 text-ink">{j.goal}{j.next_at && <span className="block pt-1 text-quiet">Next {when(j.next_at)}</span>}</span>}</>}
           under={trial?.of === j.id && <Tried of={trial.found} />}
           go={() => setOpen(open === j.id ? undefined : j.id)}
@@ -189,11 +189,11 @@ export function Todos() {
           onChange={e => void change(t.id, { state: e.target.checked ? 'done' : 'open' })} />
       }
       title={<span className={t.state === 'done' ? 'text-quiet line-through' : ''}>{t.title}</span>}
-      say={[t.report, t.note, t.due && `due ${when(t.due)}`, t.state === 'suggested' && 'suggested by a bot'].filter(Boolean).join(' · ')}
+      say={[t.report, t.note, t.due && `due ${when(t.due)}`, t.state === 'suggested' && 'suggested by an agent'].filter(Boolean).join(' · ')}
       end={
         <>
           {t.state === 'suggested' && <Button small onClick={() => void change(t.id, { state: 'open' })}>Accept</Button>}
-          {t.state === 'open' && <Button small onClick={() => void act(() => call(`/todos/${t.id}/start`, { json: {} }), 'A bot works on it now.')}>Do it for me</Button>}
+          {t.state === 'open' && <Button small onClick={() => void act(() => call(`/todos/${t.id}/start`, { json: {} }), 'An agent works on it now.')}>Do it for me</Button>}
           <Sure name="Delete" icon={<Trash2Icon />} go={() => void act(() => call(`/todos/${t.id}`, { method: 'DELETE' }))} />
         </>
       }
@@ -248,7 +248,7 @@ export function Memory() {
           <Set name="Learn from my questions" say="Each note shows in the chat, and can be taken back."><OnOff name="Learn from my questions" on={data.learn} set={on => turn('learn', on)} /></Set>
           <Set name="Use memory in answers"><OnOff name="Use memory in answers" on={data.use} set={on => turn('use', on)} /></Set>
           <Set name="What they remember" say={n ? `${count(n, 'thing')}, to read, correct or delete.` : 'Nothing yet. You can add something yourself.'}><Button small onClick={() => setOpen(true)}>Open</Button></Set>
-          {n > 0 && <Set name="Forget everything" say="All of it, for good."><Button small look="bad" onClick={() => void sure('Forget everything?', `${count(n, 'thing')} that your bots remember of you will be gone for good.`, 'Forget it').then(yes => void (yes && act(() => call('/memory', { method: 'DELETE' }), 'All is forgotten.')))}>Forget</Button></Set>}
+          {n > 0 && <Set name="Forget everything" say="All of it, for good."><Button small look="bad" onClick={() => void sure('Forget everything?', `${count(n, 'thing')} that your agents remember of you will be gone for good.`, 'Forget it').then(yes => void (yes && act(() => call('/memory', { method: 'DELETE' }), 'All is forgotten.')))}>Forget</Button></Set>}
         </Group>
       )}
     </Page>
