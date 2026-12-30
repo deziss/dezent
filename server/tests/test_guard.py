@@ -28,6 +28,16 @@ async def test_other_pages_change_nothing(client: httpx.AsyncClient, provider: F
     assert (await client.post("/api/people", json=body, headers={"Sec-Fetch-Site": "same-origin"})).status_code == 201
 
 
+async def test_a_session_is_seen_behind_a_malformed_cookie(client: httpx.AsyncClient, provider: FakeProvider) -> None:
+    await sign_in(client, provider)
+    token = client.cookies["dezent"]
+    client.cookies.clear()
+    del client.headers["origin"]
+    cookie = {"Cookie": f'a b="x; dezent={token}'}
+    assert (await client.get("/api/me", headers=cookie)).status_code == 200
+    assert (await client.post("/auth/logout", headers=cookie)).status_code == 403
+
+
 async def test_a_program_without_a_session_reaches_the_hooks(client: httpx.AsyncClient) -> None:
     del client.headers["origin"]
     answer = await client.post("/api/hooks/none", json={})

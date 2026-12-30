@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -10,6 +9,7 @@ from fastapi import Request
 from keystone.core.principal import Principal
 from keystone.server.errors import Refused
 from starlette.datastructures import Headers
+from starlette.requests import cookie_parser
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -94,7 +94,5 @@ class SameOrigin:
         return None  # a program without a session: a signed webhook, say
 
     def _signed_in(self, headers: Headers) -> bool:
-        try:
-            return any(self.cookie in SimpleCookie(value) for value in headers.getlist("cookie"))
-        except CookieError:
-            return True
+        # read as `request.cookies` reads them: a stricter reader could miss a session that then counts
+        return any(self.cookie in cookie_parser(value) for value in headers.getlist("cookie"))
