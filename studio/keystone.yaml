@@ -1,0 +1,55 @@
+# The agents of this studio and what is switched on around them. Agents made or changed in the browser are kept in the
+# database and lie over this file. Look it over with `keystone check -p studio`.
+version: 1
+default_model: main
+
+models:
+  main:                                   # any server with an OpenAI-compatible address, such as llm-secure-gateway
+    provider: openai
+    model: env:DEZENT_MODEL:-qwen3.8-flash-next
+    base_url: env:DEZENT_MODEL_BASE_URL:-http://localhost:6130/v1
+    api_key: env:DEZENT_MODEL_API_KEY:-none
+    temperature: 0.2
+
+storage: {url: "env:DEZENT_DATABASE_URL:-"}
+
+# Not in this version: these need more than one container, or accounts of each person.
+features: {sandbox: false, browser: false, terminal: false, screen: false, voice: false, calls: false, mail: false,
+           calendar: false, a2a: false}
+
+entry: [assistant]
+
+agents:
+  assistant:
+    kind: worker
+    role: assistant
+    description: Helps with whatever comes up, and knows the apps that are connected.
+    ask_user: true
+    prompt: |
+      You help the people of a small team who run their own software. Answer in a few plain sentences, the answer first.
+      Say so when you can't look something up, and never guess at the state of a system.
+    tools: [query, calculate, fetch_page, read_attachment, make_artifact, propose_standing_agent, open_thread,
+            work_status, follow_up, change_work, add_todo, todos, report_todo, change_todo, read_notes, save_data,
+            save_text, change_text, open_file, list_files, skill, keep_skill, make_agent, change_agent, message_agent]
+
+artifacts: {}
+memory: {profile: {every: 3}}
+notes: {}
+todos: {}
+folder: {}
+binders: {}
+skills: {}
+shares: {days: 14}
+notices: {}
+channels: {open_threads: allow, tell_when_done: true}
+standing: {min_minutes: 15, try_run: true}
+own_agents: {entry: assistant}
+spending: {}
+approvals: {from_chat: true}
+preferences: {apply: [language, timezone]}
+observability:
+  feedback: {readers: [builder]}
+
+server:                                   # who signs in is up to Dezent, and not said here
+  agent_editors: [builder]
+  search_chats: true
