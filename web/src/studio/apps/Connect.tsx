@@ -24,7 +24,9 @@ export function AppForm({ of: app, close, saved }: { of?: App; close: () => void
 
   const choose = (p: Preset) => {
     setPreset(p);
-    if (!app && p.id === 'rackmap') set({ name: 'rackmap' });
+    if (app) return;
+    // the name of another preset goes, one that was typed stays
+    if (!form.name || PRESETS.some(one => one.id === form.name)) set({ name: p.id === 'any' ? '' : p.id });
   };
   const fail = (e: unknown) => {
     if (!(e instanceof Refused)) return setErrors({ top: why(e) });

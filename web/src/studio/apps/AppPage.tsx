@@ -10,7 +10,7 @@ import { count } from '@/lib/format';
 import { Button, Empty, Lines, Page, Section } from '@/ui';
 import { sure } from '@/ui/ask';
 import { AppForm } from './Connect';
-import { acceptBody, checkedAtStart, takenBack, withRead } from './model';
+import { acceptBody, checkedAtStart, saidToRead, takenBack, withRead } from './model';
 import { AcceptNote, AgentLink, ToolList } from './Tools';
 
 const TRANSPORT = { streamable_http: 'Streamable HTTP', sse: 'SSE', program: 'A program' } as const;
@@ -82,13 +82,13 @@ export function AppPage({ name }: { name: string }) {
     }
   };
 
-  const setReads = async (tool: string, on: boolean) => {
+  const setReads = async (tools: string[], on: boolean) => {
     setBusy(true);
     setNote(null);
     try {
       // Only `reads` changes: the tools that were accepted stay accepted
       await saveApp(name, { url: app.url ?? '', transport: app.transport === 'sse' ? 'sse' : 'streamable_http',
-        reads: withRead(app.reads, tool, on), timeout: app.timeout, based_on: app.version });
+        reads: tools.reduce((reads, tool) => withRead(reads, tool, on), app.reads), timeout: app.timeout, based_on: app.version });
       refresh();
       await look();
     } catch (e) {
@@ -96,6 +96,13 @@ export function AppPage({ name }: { name: string }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const readers = saidToRead(tested?.tools ?? [], checked ?? []);
+  const takeReaders = async () => {
+    const more = tested?.tools.filter(t => readers.includes(t.name) && !t.reads).map(t => t.name) ?? [];
+    setChecked(was => [...new Set([...(was ?? []), ...readers])]);
+    if (more.length) await setReads(more, true);
   };
 
   const remove = async () => {
@@ -137,7 +144,13 @@ export function AppPage({ name }: { name: string }) {
             <p className="text-[12.5px] text-pretty text-quiet">
               Give to agents: an accepted tool is what agents get. Reads: yours to say, and the only word that lets a tool run without a yes. Its own hints are only what the server claims.
             </p>
-            <ToolList tools={tested.tools} checked={checked ?? []} toggle={toggle} reads={app.reads} setReads={(tool, on) => void setReads(tool, on)} busy={busy} />
+            {readers.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Button small look="line" disabled={busy} onClick={() => void takeReaders()}>Choose the {count(readers.length, 'tool')} said to only read</Button>
+                <span className="text-[12.5px] text-pretty text-quiet">Only for a server you trust: agents then call them without a yes, once you accept.</span>
+              </div>
+            )}
+            <ToolList tools={tested.tools} checked={checked ?? []} toggle={toggle} reads={app.reads} setReads={(tool, on) => void setReads([tool], on)} busy={busy} />
             <div className="grid gap-2 border-t pt-3">
               <AcceptNote give={Object.keys(give).length} back={takenBack(app.accepted, give)} />
               <div>
