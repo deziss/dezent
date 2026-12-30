@@ -1,5 +1,5 @@
 /* The addresses of the app. Which chat, panel or setting is open is read from the same address by lib/nav.ts. */
-import { createRootRoute, createRoute, createRouter, Link, Navigate, Outlet } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Link, Navigate, Outlet } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { why } from '@/lib/api';
 import { isSignedOut, useMe } from '@/lib/data';
@@ -12,7 +12,6 @@ import { Notes } from '@/parts/notes';
 import { Away, Jobs, Needs, Todos } from '@/parts/pages';
 import { Projects } from '@/parts/projects';
 import { Requests } from '@/parts/requests';
-import { Agents, Apps, Runs, Tests } from '@/parts/studio';
 import { Settings } from '@/shell/settings';
 import { Shell } from '@/shell/shell';
 import { Button, Empty } from '@/ui';
@@ -35,15 +34,23 @@ const inside = createRoute({ getParentRoute: () => root, id: 'inside', component
 const at = (path: string, component: FunctionComponent) => createRoute({ getParentRoute: () => inside, path, component });
 
 const PAGES: [string, FunctionComponent][] = [
-  ['chats', AllChats], ['agents', Agents], ['apps', Apps], ['runs', Runs], ['tests', Tests], ['jobs', Jobs], ['away', Away],
+  ['chats', AllChats], ['jobs', Jobs], ['away', Away],
   ['folder', Folder], ['notes', Notes], ['todos', Todos], ['projects', Projects], ['needs', Needs], ['requests', Requests],
 ];
+/** The studio is fetched when somebody opens it: most people only chat. Each page has one thing of it open, or none (`$name`). */
+const STUDIO: [string, () => Promise<{ default: FunctionComponent }>][] = [
+  ['agents', () => import('@/studio/agents')], ['apps', () => import('@/studio/apps')], ['runs', () => import('@/studio/runs')], ['tests', () => import('@/studio/tests')],
+];
+const studio = STUDIO.flatMap(([page, from]) => {
+  const component = lazyRouteComponent(from);
+  return ['', '/$name'].map(one => createRoute({ getParentRoute: () => inside, path: PATHS[page] + one, component }));
+});
 export const router = createRouter({
   history: address,
   routeTree: root.addChildren([
     login,
     inside.addChildren([
-      at('/', Chat), at('/chat/$chat', Chat), ...PAGES.map(([page, component]) => at(PATHS[page], component)),
+      at('/', Chat), at('/chat/$chat', Chat), ...PAGES.map(([page, component]) => at(PATHS[page], component)), ...studio,
       at('/library', () => <Navigate to={PATHS.folder} replace />), at('/settings', Settings), at('/settings/$page', Settings), at('$', Nowhere),
     ]),
   ]),

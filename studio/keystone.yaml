@@ -47,9 +47,12 @@ own_agents: {entry: assistant}
 spending: {}
 approvals: {from_chat: true}
 preferences: {apply: [language, timezone]}
+connectors: {keys: ["env:DEZENT_SECRET_KEY:-"]}   # seals the keys of connected apps
 observability:
   feedback: {readers: [builder]}
 
 server:                                   # who signs in is up to Dezent, and not said here
   agent_editors: [builder]
+  serve_saved: true                       # an agent made in the browser can be talked to at once
+  mcp_editors: [admin]                    # who connects apps: it decides which addresses the server calls
   search_chats: true

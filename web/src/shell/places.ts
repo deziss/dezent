@@ -22,6 +22,8 @@ interface Place {
   view?: string;
   /** The part it belongs to; none: it is always there. */
   part?: PartId;
+  /** What the server has to let this person do. */
+  needs?: string;
 }
 export interface Section {
   name: string;
@@ -33,19 +35,20 @@ export interface Section {
 export const NEEDS: Section = { name: 'Needs you', Icon: InboxIcon, places: [{ id: 'needs', name: 'Needs you', view: 'Waiting', part: 'needs' }, { id: 'requests', name: 'Requests', part: 'requests' }] };
 export const SECTIONS: Section[] = [
   { name: 'Chat', Icon: MessageSquareIcon, places: [{ id: 'chat', name: 'New chat' }], words: 'ask' },
-  { name: 'Agents', Icon: WaypointsIcon, places: [{ id: 'agents', name: 'Agents' }] },
-  { name: 'Apps', Icon: AppWindowIcon, places: [{ id: 'apps', name: 'Apps' }] },
-  { name: 'Runs', Icon: ActivityIcon, places: [{ id: 'runs', name: 'Runs' }] },
-  { name: 'Tests', Icon: FlaskConicalIcon, places: [{ id: 'tests', name: 'Tests' }] },
+  { name: 'Agents', Icon: WaypointsIcon, places: [{ id: 'agents', name: 'Agents', needs: 'agent_editing' }] },
+  { name: 'Apps', Icon: AppWindowIcon, places: [{ id: 'apps', name: 'Apps', needs: 'mcp_editing' }] },
+  { name: 'Runs', Icon: ActivityIcon, places: [{ id: 'runs', name: 'Runs', needs: 'feedback_review' }] },
+  { name: 'Tests', Icon: FlaskConicalIcon, places: [{ id: 'tests', name: 'Tests', needs: 'agent_editing' }] },
   { name: 'Jobs', Icon: AlarmClockIcon, places: [{ id: 'jobs', name: 'Jobs', view: 'Scheduled', part: 'jobs' }, { id: 'away', name: 'While you were away', part: 'away' }] },
   { name: 'Library', Icon: LibraryIcon, places: [
     { id: 'folder', name: 'Files', part: 'folder' }, { id: 'notes', name: 'Notes', part: 'notes' }, { id: 'todos', name: 'To-dos', part: 'todos' }, { id: 'projects', name: 'Projects', part: 'projects' }] },
 ];
-/** The pages of a section that are there. Jobs that were done while one was away are nothing without jobs. */
+/** The pages of a section that are there for this person. Jobs that were done while one was away are nothing without jobs. */
 export function usePlaces() {
   const has = useParts();
+  const can = useCan();
   return (s: Section) => {
-    const open = s.places.filter(p => !p.part || has(p.part));
+    const open = s.places.filter(p => (!p.part || has(p.part)) && (!p.needs || can(p.needs)));
     return s.name === 'Jobs' && !has('jobs') ? [] : open;
   };
 }

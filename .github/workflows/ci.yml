@@ -63,6 +63,7 @@ jobs:
         run: uv run keystone check -p ../studio
         env:
           DEZENT_DATABASE_URL: postgresql://dezent:dezent@127.0.0.1:5432/dezent
+          DEZENT_SECRET_KEY: only-for-this-check-and-32-long-or-more
 
   secrets:
     runs-on: ubuntu-latest
