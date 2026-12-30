@@ -1,0 +1,19 @@
+/* The canvas takes the colours of the app: cool greys, and the one accent for lines and what is connected. */
+.dezent-team {
+  --xy-background-color: var(--ks-card);
+  --xy-background-pattern-color: var(--ks-line);
+  --xy-edge-stroke: var(--ks-accent);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-stroke-selected: var(--ks-ink);
+  --xy-handle-background-color: var(--ks-accent);
+  --xy-controls-button-background-color: var(--ks-card);
+  --xy-controls-button-background-color-hover: var(--ks-soft);
+  --xy-controls-button-color: var(--ks-ink);
+  --xy-controls-button-border-color: var(--ks-line);
+  --xy-selection-background-color: var(--ks-accent-soft);
+}
+.dezent-team .react-flow__node:focus-visible,
+.dezent-team .react-flow__handle:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 2px;
+}

@@ -1,8 +1,9 @@
-import { Soon, To } from '../soon';
+/* The Agents section: the list at `/agents`, and one agent's editor at `/agents/$name`. */
+import { useParams } from '@tanstack/react-router';
+import AgentEditor from './editor';
+import { AgentList } from './list';
 
 export default function Agents() {
-  return (
-    <Soon title="Agents" will="Here you will write an agent’s instructions, choose its model, tools and helpers, try it out, and publish it."
-      now={<>This page is not built yet. The agents that are set up on the server can already be asked: choose one in <To to="/">a new chat</To>.</>} />
-  );
+  const { name } = useParams({ strict: false });
+  return name ? <AgentEditor name={name} /> : <AgentList />;
 }
