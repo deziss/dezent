@@ -1,8 +1,9 @@
-/* A stand-in for the server, to look at the page without one: `node tests/mock.ts`, then
+/* A stand-in for the server, to look at the page without one: `node tests/mock.ts` (Node.js 24), then
    `DEZENT_SERVER=http://localhost:7411 npm run dev`. It answers from the recorded runs beside it, keeps everything in
-   memory, and lets anybody in. `MOCK_LOGIN=oidc` shows the other login page, `MOCK_ROLE=member` somebody who is no admin. */
+   memory, and lets anybody in. `MOCK_LOGIN=oidc` shows the other login page, `MOCK_ROLE=user` somebody who is no admin. */
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Me, Person, Role } from '../src/lib/data/people.ts';
 
 const PORT = Number(process.env.MOCK_PORT ?? 7411);
 const HERE = `http://localhost:${PORT}`;
@@ -17,13 +18,13 @@ const agents = [
   { name: 'orders', label: 'Orders', description: 'Looks up orders, deliveries and refunds.' },
   { name: 'docs', label: 'Handbook', description: 'Answers from the company handbook, and names the page.' },
 ];
-const me = { id: 'p1', email: 'ana@example.com', name: 'Ana Petrova', role: process.env.MOCK_ROLE ?? 'admin', login: process.env.MOCK_LOGIN ?? 'dev' };
-let people = [
+const me: Me = { id: 'p1', email: 'ana@example.com', name: 'Ana Petrova', role: (process.env.MOCK_ROLE ?? 'admin') as Role, login: (process.env.MOCK_LOGIN ?? 'dev') as Me['login'] };
+let people: Person[] = [
   { ...me, active: true, fixed: true, created_at: ago(60_000), signed_in_at: ago(20) },
   { id: 'p2', email: 'jonas@example.com', name: 'Jonas Weber', role: 'admin', active: true, fixed: false, created_at: ago(50_000), signed_in_at: ago(1500) },
-  { id: 'p3', email: 'mina@example.com', name: 'Mina Okafor', role: 'member', active: true, fixed: false, created_at: ago(30_000), signed_in_at: ago(9000) },
-  { id: 'p4', email: 'lee@example.com', name: '', role: 'member', active: true, fixed: false, created_at: ago(100), signed_in_at: null },
-  { id: 'p5', email: 'tom@example.com', name: 'Tom Hale', role: 'member', active: false, fixed: false, created_at: ago(70_000), signed_in_at: ago(40_000) },
+  { id: 'p3', email: 'mina@example.com', name: 'Mina Okafor', role: 'builder', active: true, fixed: false, created_at: ago(30_000), signed_in_at: ago(9000) },
+  { id: 'p4', email: 'lee@example.com', name: null, role: 'user', active: true, fixed: false, created_at: ago(100), signed_in_at: null },
+  { id: 'p5', email: 'tom@example.com', name: 'Tom Hale', role: 'user', active: false, fixed: false, created_at: ago(70_000), signed_in_at: ago(40_000) },
 ];
 interface Thread { id: string; title: string; agent: string; run: string; question: string; status: string; minutes: number; pinned?: boolean }
 const threads: Thread[] = [
@@ -116,9 +117,10 @@ async function answerTo(from: IncomingMessage, to: ServerResponse) {
   if (path.startsWith('/people')) {
     if (me.role !== 'admin') return refuse(to, 403, 'admins_only', 'Only admins can do this.');
     const json = await body(from);
+    if (json.role !== undefined && !['admin', 'builder', 'user'].includes(String(json.role))) return refuse(to, 422, 'request.malformed', 'There is no such role.');
     if (method === 'POST') {
       if (people.some(p => p.email === json.email)) return refuse(to, 409, 'known', 'This person is already on the list.');
-      people.push({ id: `p${people.length + 1}`, email: String(json.email), name: '', role: String(json.role), active: true, fixed: false, created_at: ago(0), signed_in_at: null });
+      people.push({ id: `p${people.length + 1}`, email: String(json.email), name: null, role: json.role as Role, active: true, fixed: false, created_at: ago(0), signed_in_at: null });
     } else people = people.map(p => (path.endsWith(`/${p.id}`) ? { ...p, ...json } : p));
     return say(to, {});
   }

@@ -2,18 +2,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { call, Refused } from '../api';
 
-export type Role = 'admin' | 'member';
+export type Role = 'admin' | 'builder' | 'user';
 export interface Me {
   id: string;
   email: string;
-  name: string;
+  name: string | null;
   role: Role;
   login: 'oidc' | 'dev';
 }
 export interface Person {
   id: string;
   email: string;
-  name: string;
+  name: string | null;
   role: Role;
   active: boolean;
   /** An admin by the settings of the server, whom nobody can change here. */

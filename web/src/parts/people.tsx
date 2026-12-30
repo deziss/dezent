@@ -7,7 +7,7 @@ import { cn, count, when } from '@/lib/format';
 import { Button, Empty, Field, Lines, Page, Select } from '@/ui';
 import { sure } from '@/ui/ask';
 
-const ROLES: [Role, string][] = [['member', 'Member'], ['admin', 'Admin']];
+const ROLES: [Role, string][] = [['user', 'User'], ['builder', 'Builder'], ['admin', 'Admin']];
 
 export function People() {
   const { data: me } = useMe();
@@ -16,7 +16,7 @@ export function People() {
   const active = data?.filter(p => p.active).length ?? 0;
   return (
     <Page title="People" buttons={!adds && data && <Button look="solid" onClick={() => setAdds(true)}><PlusIcon /> Add a person</Button>}>
-      <p className="max-w-[62ch] text-pretty text-quiet">Only the people listed here can sign in. Admins can also change this list.</p>
+      <p className="max-w-[62ch] text-pretty text-quiet">Only the people listed here can sign in. Users chat with agents, builders also change them, and admins also manage this list.</p>
       {adds && <Add close={() => setAdds(false)} />}
       {error ? <Empty>{why(error)}</Empty> : !data ? <Lines /> : (
         <section aria-label="People">
@@ -32,7 +32,7 @@ const nameOf = (p: Person) => p.name || p.email;
 function Add({ close }: { close: () => void }) {
   const act = useDo();
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<Role>('member');
+  const [role, setRole] = useState<Role>('user');
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
@@ -72,7 +72,7 @@ function One({ of: p, me }: { of: Person; me: boolean }) {
         <div className="flex w-60 items-center justify-end gap-1 max-sm:w-auto">
           {p.active ? (
             <>
-              <Select name={`Role of ${name}`} value={p.role} set={r => change({ role: r as Role }, `${name} is ${r === 'admin' ? 'an admin' : 'a member'} now.`)} of={ROLES} disabled={me} />
+              <Select name={`Role of ${name}`} value={p.role} set={r => change({ role: r as Role }, `${name} is now ${{ user: 'a user', builder: 'a builder', admin: 'an admin' }[r as Role]}.`)} of={ROLES} disabled={me} />
               {!me && <Button small look="quiet" onClick={() => void end()}>Remove access</Button>}
             </>
           ) : <Button small onClick={() => change({ active: true }, `${name} can sign in again.`)}>Allow again</Button>}
