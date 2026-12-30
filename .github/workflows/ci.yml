@@ -65,6 +65,14 @@ jobs:
           DEZENT_DATABASE_URL: postgresql://dezent:dezent@127.0.0.1:5432/dezent
           DEZENT_SECRET_KEY: only-for-this-check-and-32-long-or-more
 
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image and start it both ways
+        run: ./deploy/smoke.sh
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
