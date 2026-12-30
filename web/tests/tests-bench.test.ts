@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Attempt, Comparison, RunHead, SuiteDoc, SuiteProblem } from '../src/lib/data/tests';
 import {
-  addKind, blankSuite, choiceWords, cleanSuite, kindsSet, lastWords, newCaseId, passedOf, percent, placeOf, problemsAt, rateOf, removeKind, rowFrom, rowText,
+  addKind, blankSuite, choiceWords, cleanSuite, kindsSet, lastWords, newCaseId, passedOf, percent, placeOf, problemsAt, rateOf, removeKind, rowText,
   shareOf, sidesOf, verdictOf,
 } from '../src/studio/tests/logic';
 
@@ -23,7 +23,7 @@ test('a case is cleaned before it is sent: trimmed, blanks dropped, words with c
   const out = cleanSuite(doc({
     cases: [{
       id: ' case-1 ', ask: ['  Which stalls are free?  ', '   '], expect: {
-        contains: [rowFrom('refund, repay'), '  ', rowFrom('  insurance  ')],
+        contains: ['refund, repay', '  ', '  insurance  '],
         excludes: ['', ' maybe '],
         list: { items: ['', 'Copper Kettle'], ordered: true },
         approval: [],
@@ -41,6 +41,11 @@ test('a case is cleaned before it is sent: trimmed, blanks dropped, words with c
       approval: [], path: { never: ['refund'], max_seconds: 60 },
     },
   });
+});
+
+test('rows of tools left blank are no answer, while no row at all says that none may wait', () => {
+  const approval = (rows: string[]) => cleanSuite(doc({ cases: [{ id: 'a', ask: ['q'], expect: { approval: rows } }] })).cases[0]!.expect.approval;
+  expect([approval([]), approval([' ']), approval([' order '])]).toEqual([[], undefined, ['order']]);
 });
 
 test('a figure that is not a number is sent as it is, so that the server says where it is wrong', () => {
@@ -74,8 +79,6 @@ test('a problem of the server is shown where it belongs', () => {
 });
 
 test('words with commas go into a row and come back out of it', () => {
-  expect(rowFrom('refund')).toBe('refund');
-  expect(rowFrom('refund, repay ')).toEqual(['refund', 'repay']);
   expect(rowText(['refund', 'repay'])).toBe('refund, repay');
   expect(rowText('refund')).toBe('refund');
 });

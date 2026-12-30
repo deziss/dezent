@@ -42,7 +42,7 @@ function Detail({ run, title, back }: { run: SuiteRun; title: string; back: { sa
         </div>
       )}
       {run.status === 'failed' && <p role="alert" className="text-pretty text-bad">The run could not finish{run.error ? `: ${run.error}` : '.'}</p>}
-      {run.status === 'stopped' && <p className="text-pretty text-quiet">The run was stopped. What was done is kept below.</p>}
+      {run.status === 'stopped' && <p className="text-pretty text-quiet">The run was stopped{run.error ? `: ${run.error}` : ''}. What was done is kept below.</p>}
 
       <Section title="Sides">
         <div className={cn('grid gap-3', run.sides.length > 1 ? 'sm:grid-cols-2' : '')}>
@@ -84,7 +84,7 @@ function Detail({ run, title, back }: { run: SuiteRun; title: string; back: { sa
                     <th scope="row" className="px-3 py-2 text-left font-normal">
                       <button type="button" aria-expanded={expanded} aria-controls={`case-run-${c.id}`} onClick={() => setOpen(expanded ? null : c.id)}
                         className="grid text-left hover:underline underline-offset-2">
-                        <span>{c.about || c.id}</span>
+                        <span>{c.about || c.ask[0]}</span>
                         <span className="text-[12px] text-quiet">{c.critical ? 'Must pass every time' : c.id}</span>
                       </button>
                     </th>

@@ -46,7 +46,7 @@ export function CaseCard({ index, item, set, remove, open, toggle, problems }: P
         <Icon name={`Take away case ${index + 1}`} onClick={remove}><XIcon /></Icon>
       </div>
       <div id={`case-${index}`} hidden={!open} className="grid gap-5 border-t px-4 py-4">
-        <ProblemList list={mine('id')} />
+        <ProblemList list={[...mine('id'), ...mine('other')]} />
         <section className="grid gap-2" aria-label="Questions">
           <h3 className="text-[12.5px] font-semibold text-quiet">Questions</h3>
           <Questions rows={item.ask} set={ask => set({ ...item, ask })} problems={mine('ask')} />

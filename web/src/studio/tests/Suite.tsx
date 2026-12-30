@@ -49,7 +49,9 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
     if (!saved) return { ...baseDoc, cases: [blankCase('case-1', ask)] };
     return { ...baseDoc, cases: [...baseDoc.cases, blankCase(newCaseId(baseDoc.cases.map(c => c.id)), ask)] };
   });
-  const [open, setOpen] = useState<number | null>(!saved ? 0 : null);
+  const [open, setOpen] = useState<number | null>(!saved ? 0 : ask ? saved.cases.length : null);
+  // the forms of the cases keep half-written text; when cases come from elsewhere or move up, they are made anew
+  const [made, setMade] = useState(0);
   const [problems, setProblems] = useState<SuiteProblem[]>([]);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -67,6 +69,7 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
     if (!saved || saved.version === base.version || dirty) return;
     setBase({ version: saved.version, doc: docOf(saved) });
     setDraft(docOf(saved));
+    setMade(n => n + 1);
     setConflict(false);
   }, [saved, base.version, dirty]);
 
@@ -86,7 +89,7 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
       setProblems([]);
       setConflict(false);
       toast(`Saved. This is version ${fresh.version}.`);
-      if (!id) void to({ to: '/tests/$name', params: { name: fresh.id }, replace: true });
+      if (!id) void to({ to: '/tests/$name', params: { name: fresh.id }, replace: true, ignoreBlocker: true });
     } catch (e) {
       if (e instanceof Refused && e.status === 409) {
         setConflict(true);
@@ -106,6 +109,7 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
     if (!newer) return;
     setBase({ version: newer.version, doc: docOf(newer) });
     setDraft(docOf(newer));
+    setMade(n => n + 1);
     setConflict(false);
   };
   const keepMine = () => {
@@ -139,7 +143,10 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
         {conflict && !newer && <Notice tone="warn">Somebody saved this suite meanwhile. Save again once you have looked at it.</Notice>}
         <ProblemList list={problemsAt(problems, { scope: 'suite', field: '' })} />
         <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 bg-ground/95 py-2 backdrop-blur max-sm:static max-sm:bg-transparent">
-          {dirty && <Button look="quiet" small onClick={() => change(base.doc)}>Discard changes</Button>}
+          {dirty && <Button look="quiet" small onClick={() => {
+            change(base.doc);
+            setMade(n => n + 1);
+          }}>Discard changes</Button>}
           <Button look="solid" disabled={!dirty || saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Button>
           {dirty && <p className="w-full text-right text-[12.5px] text-quiet">{saved ? 'Not saved yet.' : 'A new suite, not saved yet.'}</p>}
         </div>
@@ -200,10 +207,11 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
         {!draft.cases.length && <p className="text-quiet">A suite needs at least one case.</p>}
         <ul className="grid gap-2">
           {draft.cases.map((item, i) => (
-            <CaseCard key={i} index={i} item={item} problems={problems} open={open === i} toggle={() => setOpen(open === i ? null : i)}
+            <CaseCard key={`${made}-${i}`} index={i} item={item} problems={problems} open={open === i} toggle={() => setOpen(open === i ? null : i)}
               set={next => change({ ...draft, cases: draft.cases.map((c, n) => (n === i ? next : c)) })}
               remove={() => {
                 change({ ...draft, cases: draft.cases.filter((_, n) => n !== i) });
+                setMade(n => n + 1);
                 setOpen(null);
               }} />
           ))}
@@ -224,7 +232,7 @@ function Danger({ id, basedOn }: { id: string; basedOn: number }) {
     <div className="flex flex-wrap items-center gap-2 border-t pt-4">
       <Sure name="Delete suite" icon={<Trash2Icon />} say="Delete it" go={() => void act(async () => {
         await removeSuite(id, basedOn);
-        void to({ to: '/tests' });
+        void to({ to: '/tests', ignoreBlocker: true });
       }, 'Deleted. Its runs are gone too.')} />
       <p className="text-[12.5px] text-quiet">Deleting takes the suite away for good, with its runs.</p>
     </div>

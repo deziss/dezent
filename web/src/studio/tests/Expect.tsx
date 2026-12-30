@@ -2,7 +2,7 @@
 import { PlusIcon, XIcon } from 'lucide-react';
 import type { Expect, SuiteProblem } from '@/lib/data/tests';
 import { Area, Button, Field, Icon, Menu, OnOff, Select } from '@/ui';
-import { addKind, KINDS, kindsSet, problemsAt, removeKind, rowFrom, rowText, type Kind } from './logic';
+import { addKind, KINDS, kindsSet, problemsAt, removeKind, rowText, type Kind } from './logic';
 import { ProblemList } from './parts';
 
 interface Props {
@@ -51,7 +51,7 @@ function Editor({ kind, expect, set }: { kind: Kind; expect: Expect; set: (expec
     case 'contains':
       return (
         <Words name="Words the answer must say" rows={(expect.contains ?? []).map(rowText)} add="Add a word"
-          placeholder="e.g. refund, or repay" set={rows => set({ ...expect, contains: rows.map(rowFrom) })} />
+          placeholder="e.g. refund, or repay" set={rows => set({ ...expect, contains: rows })} />
       );
     case 'excludes':
       return <Words name="Words it may not say" rows={expect.excludes ?? []} add="Add a word" placeholder="e.g. I cannot" set={rows => set({ ...expect, excludes: rows })} />;
@@ -131,10 +131,11 @@ function Figures({ rows, set }: { rows: NonNullable<Expect['figures']>; set: (ro
   return (
     <div className="grid gap-3">
       {rows.map((f, i) => (
-        <div key={i} className="grid gap-2 rounded-lg bg-soft p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        // the field keeps what is typed ("1." on the way to 1.5), so taking a figure away must make the others anew
+        <div key={`${rows.length}-${i}`} className="grid gap-2 rounded-lg bg-soft p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <label className="grid gap-1 text-[12.5px] text-quiet">The figure
-            <Field aria-label={`Figure ${i + 1}`} inputMode="decimal" value={Number.isFinite(f.value) ? String(f.value) : ''} className="text-ink"
-              onChange={e => patch(i, { value: e.target.value.trim() === '' ? Number.NaN : Number(e.target.value) })} />
+            <Field type="number" step="any" aria-label={`Figure ${i + 1}`} inputMode="decimal" defaultValue={Number.isFinite(f.value) ? f.value : ''} className="text-ink"
+              onChange={e => patch(i, { value: e.target.value === '' ? Number.NaN : e.target.valueAsNumber })} />
           </label>
           <label className="grid gap-1 text-[12.5px] text-quiet">How far off it may be
             <Field aria-label={`How far off figure ${i + 1} may be`} placeholder="e.g. 5, or 1%" value={f.within === undefined ? '' : String(f.within)} className="text-ink"

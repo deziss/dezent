@@ -1,7 +1,7 @@
 /* The runs of one suite: start one against the version in use, a saved version, or two side by side, and the runs it had. */
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Refused, why } from '@/lib/api';
+import { why } from '@/lib/api';
 import { useVersions } from '@/lib/data/specs';
 import { startRun, useSuiteRuns, type Suite } from '@/lib/data/tests';
 import { when } from '@/lib/format';
@@ -39,7 +39,7 @@ export function RunSection({ suite, dirty }: Props) {
       const run = await startRun(suite.id, sidesOf(mode === 'one' ? [first] : [first, second]));
       void to({ to: '/tests/runs/$run', params: { run: run.id } });
     } catch (e) {
-      setError(e instanceof Refused && e.code === 'test.busy' ? 'This suite is running already. Its run is listed below.' : why(e));
+      setError(why(e));
     } finally {
       setBusy(false);
     }

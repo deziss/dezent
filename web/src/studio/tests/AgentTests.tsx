@@ -3,19 +3,19 @@
 import { FlaskConicalIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Refused, why } from '@/lib/api';
+import { why } from '@/lib/api';
 import type { Doc } from '@/lib/data/specs';
-import { problemsOf, startRun, useSuites, type SuiteProblem } from '@/lib/data/tests';
+import { problemsOf, startRun, useSuiteRun, useSuites, type SuiteProblem } from '@/lib/data/tests';
 import { Button, Menu, Select } from '@/ui';
-import { NEW } from './logic';
+import { lastWords, NEW, percent } from './logic';
 import { ProblemList } from './parts';
 
 /** The suites of one agent, run against the draft on the page beside the version in use. Nothing is saved by a run. */
 export function AgentSuites({ name, doc, ready }: { name: string; doc: Doc; ready: boolean }) {
-  const to = useNavigate();
   const suites = useSuites(name);
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
+  const [started, setStarted] = useState<{ id: string; doc: Doc } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<SuiteProblem[]>([]);
   const list = suites.data ?? [];
@@ -26,11 +26,11 @@ export function AgentSuites({ name, doc, ready }: { name: string; doc: Doc; read
     setError(null);
     setProblems([]);
     try {
-      const started = await startRun(pick, [{}, { spec: doc }]);
-      void to({ to: '/tests/runs/$run', params: { run: started.id } });
+      const run = await startRun(pick, [{}, { spec: doc }]);
+      setStarted({ id: run.id, doc });
     } catch (e) {
       setProblems(problemsOf(e));
-      setError(e instanceof Refused && e.code === 'test.busy' ? 'This suite is running already. Its run is listed in the tests.' : why(e));
+      setError(why(e));
     } finally {
       setBusy(false);
     }
@@ -40,7 +40,7 @@ export function AgentSuites({ name, doc, ready }: { name: string; doc: Doc; read
     <section aria-label="Suites of this agent" className="grid gap-3 border-t pt-5">
       <h2 className="text-[12.5px] font-semibold text-quiet">Suites of this agent</h2>
       <p className="max-w-[64ch] text-pretty text-quiet">
-        Run a suite against this draft, beside the version in use. Nothing is saved, and the run opens on its own page.
+        Run a suite against this draft, beside the version in use. Nothing is saved, and you stay on this page.
       </p>
       {suites.data && !list.length && (
         <p className="text-pretty text-quiet">
@@ -59,10 +59,29 @@ export function AgentSuites({ name, doc, ready }: { name: string; doc: Doc; read
         </div>
       )}
       {list.length > 0 && !ready && <p className="text-[12.5px] text-quiet">Fix what is marked in Edit first.</p>}
+      {started && <Progress run={started.id} old={JSON.stringify(started.doc) !== JSON.stringify(doc)} />}
       <ProblemList list={problems} />
       {error && <p role="alert" className="text-pretty text-bad">{error}</p>}
       {list.length > 0 && <Link to="/tests" search={{ agent: name }} className="w-fit text-[12.5px] text-accent underline underline-offset-2">All suites of this agent</Link>}
     </section>
+  );
+}
+
+/** How the run goes, beside the draft it is of: leaving the page would lose a draft that isn't saved. */
+function Progress({ run: id, old }: { run: string; old: boolean }) {
+  const { data: run, error } = useSuiteRun(id);
+  if (error) return <p role="alert" className="text-pretty text-bad">{why(error)}</p>;
+  if (!run) return null;
+  const draft = run.sides[1];
+  const word = run.status !== 'done' ? lastWords(run).word
+    : draft?.ok ? 'The draft passed' : draft?.ok === false ? 'The draft did not pass' : 'Can’t tell whether the draft passes';
+  return (
+    <div role="status" className="grid gap-1 rounded-xl border bg-card p-4 text-[13px]">
+      <p className="font-medium">{word}{run.status === 'running' && <span className="nums font-normal text-quiet"> · {run.done} of {run.total} done</span>}</p>
+      <p className="nums text-quiet">{run.sides.map(s => `${s.label}: ${percent(s.rate)}`).join(' · ')}</p>
+      {old && <p className="text-pretty text-warn">You changed the draft since. This is about how it was.</p>}
+      <a href={`/tests/runs/${id}`} target="_blank" rel="noreferrer" className="w-fit text-accent underline underline-offset-2">See each answer (opens a new tab)</a>
+    </div>
   );
 }
 

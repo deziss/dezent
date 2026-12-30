@@ -102,14 +102,14 @@ export function newCaseId(used: string[]): string {
   return `case-${n}`;
 }
 export const blankSuite = (agent: string, question = ''): SuiteDoc => ({
-  name: '', about: '', agent, runs: 1, pass_rate: 1, required: false, cases: [blankCase('case-1', question)],
+  name: '', about: '', agent, runs: 3, pass_rate: 1, required: false, cases: [blankCase('case-1', question)],
 });
 export function docOf(suite: Suite): SuiteDoc {
   return { name: suite.name, about: suite.about, agent: suite.agent, runs: suite.runs, pass_rate: suite.pass_rate, required: suite.required, cases: suite.cases };
 }
 
-/** Trims the text of a case and drops what is blank, so that only what is set is sent. A list that empties out is left out,
- *  except `approval`, where an empty list means that no tool may wait for a yes. */
+/** Trims the text of a case and drops what is blank, so that only what is set is sent. A list that empties out is left out;
+ *  `approval` without any row is kept, since it means that no tool may wait for a yes. */
 export function cleanSuite(doc: SuiteDoc): SuiteDoc {
   const words = (list: string[] | undefined) => (list ?? []).map(s => s.trim()).filter(Boolean);
   const some = <T,>(list: T[] | undefined): T[] | undefined => (list && list.length ? list : undefined);
@@ -119,7 +119,7 @@ export function cleanSuite(doc: SuiteDoc): SuiteDoc {
     if (e.contains !== undefined) {
       // a row with commas is any one of its words; a row of one word is that word
       const rows = e.contains.flatMap(row => {
-        const parts = (Array.isArray(row) ? row : [row]).map(s => s.trim()).filter(Boolean);
+        const parts = (Array.isArray(row) ? row : row.split(',')).map(s => s.trim()).filter(Boolean);
         if (!parts.length) return [];
         return [parts.length === 1 ? (parts[0] ?? '') : parts];
       });
@@ -138,8 +138,9 @@ export function cleanSuite(doc: SuiteDoc): SuiteDoc {
     const items = some(words(e.list?.items));
     if (e.list && items) expect.list = { items, ...(e.list.ordered ? { ordered: true } : {}) };
     if (e.asks !== undefined) expect.asks = e.asks;
-    // an empty list here is the answer: no tool may want a yes
-    if (e.approval !== undefined) expect.approval = words(e.approval);
+    // an empty list here is the answer: no tool may want a yes. Rows left blank are no answer.
+    const waits = words(e.approval);
+    if (e.approval !== undefined && (waits.length || !e.approval.length)) expect.approval = waits;
     if (e.flagged !== undefined) expect.flagged = e.flagged;
     if (e.path) {
       const path: NonNullable<Expect['path']> = {};
@@ -193,12 +194,9 @@ export function problemsAt(list: SuiteProblem[], want: Place): SuiteProblem[] {
   return list.filter(p => same(placeOf(p.where)));
 }
 
-/** A row of a list of words: with commas it is any one of its words, as the server reads it. */
+/** A row of a list of words, as it is written: commas stand between words of which any one is enough. While somebody types,
+ *  the row stays as it is; `cleanSuite` takes it apart. */
 export const rowText = (row: string | string[]) => (Array.isArray(row) ? row.join(', ') : row);
-export function rowFrom(text: string): string | string[] {
-  if (!text.includes(',')) return text;
-  return text.split(',').map(s => s.trim());
-}
 
 /** The sides of a run from what was chosen: the version in use, one saved version, or two side by side. */
 export type Choice = 'live' | `v${number}`;
