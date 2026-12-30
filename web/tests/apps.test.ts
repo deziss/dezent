@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { AppTool, App } from '../src/lib/data/apps';
 import {
   acceptBody, addressProblem, changesOf, checkedAtStart, coveredBy, EMPTY, fieldOf, formOf, headersOf, nameProblem, originOf,
-  paramsOf, saidToRead, stable, takenBack, withPath, withRead, type Form,
+  paramsOf, PRESETS, saidToRead, stable, takenBack, withPath, withRead, type Form,
 } from '../src/studio/apps/model';
 
 const form = (over: Partial<Form> = {}): Form => ({ ...EMPTY, url: 'https://tools.example.org/mcp', ...over });
@@ -28,6 +28,15 @@ test('a preset that knows its path adds it to a bare host, and keeps a path that
   expect(withPath('https://rackmap.lan/other/mcp', '/api/v1/mcp')).toBe('https://rackmap.lan/other/mcp');
   expect(withPath('  https://tools.example.org/mcp ', undefined)).toBe('https://tools.example.org/mcp');
   expect(withPath('not an address', '/api/v1/mcp')).toBe('not an address');
+});
+
+test('every preset gives a name the server takes, and an example address that has its path', () => {
+  expect(new Set(PRESETS.map(p => p.id)).size).toBe(PRESETS.length);
+  for (const p of PRESETS) {
+    expect(nameProblem(p.id)).toBeNull();
+    expect(addressProblem(p.placeholder)).toBeNull();
+    if (p.path) expect(new URL(p.placeholder).pathname).toBe(p.path);
+  }
 });
 
 test('a typed key goes as a bearer header, a kept one stays as null, and nothing else is sent', () => {

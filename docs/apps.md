@@ -16,11 +16,34 @@ tools marked as reads run without a person's yes. Admins connect apps under **Ap
    **Give to agents** and switch **reads** on. Then **Accept**. Writes are not reads: each call waits for a yes.
 5. Give the app to an agent on that agent's page. Everybody who uses such an agent works with this app's one key.
 
+## Connect your other apps
+
+Each one serves MCP itself, at the path `/mcp`, and is off until you set it up. Choose the app under **Start from**, give
+its address, and paste its key as the **Key**. All of them only read until you allow more on their side.
+
+| App | From | Switch it on there | Key | More than reading |
+|---|---|---|---|---|
+| llm-secure-gateway | 2.7 | Connect servers to its MCP gateway | A virtual key with the scope `mcp:tools` | Depends on the servers behind it |
+| conman | 2.10 | `MCP_ENABLED=true` | An API key from **Profile → API keys** (Pro) | `MCP_ALLOW_WRITES=true`: start, stop, restart containers |
+| movexa | 1.1 | Set `MOVEXA_API_TOKEN` | The same token | `MOVEXA_MCP_ALLOW_WRITES=true`: plan, start, cancel, resume |
+| tasch | 0.11 | `api.enabled`, `auth.enabled`, `api.mcp` | The token of one of its users | `api.mcp_writes`: cancel a job |
+| ReadyHai | 3.15 | `readyhai mcp --http ADDRESS:8790` | `READYHAI_MCP_TOKEN` | `READYHAI_MCP_ALLOW_WRITES` |
+| proc-sentry | 1.1 | Set `MCP_TOKEN`; port 9105, one app for each machine | The same token | Nothing |
+| bucketool | 1.4 | `mcp.enabled`, then `bucketool mcp`; port 8765 | `BUCKETOOL_MCP_KEY` | `mcp.writes`: back up, verify |
+| dbtool | 1.6 | `mcp.enabled`, then `dbtool mcp`; port 8766 | `DBTOOL_MCP_KEY` | `mcp.writes`: back up, verify |
+| milbakman | 1.1 | `MILBAKMAN_MCP_ENABLED=true`, then `./milvus.sh mcp`; port 8767 | `MILBAKMAN_MCP_TOKEN` | `MILBAKMAN_MCP_WRITES=true`: back up |
+
+- **Same machine:** ReadyHai, tasch and the three backup tools listen on 127.0.0.1, which Dezent's container can't reach. Let
+  them listen on the Docker bridge's address (often 172.17.0.1) and connect `http://host.docker.internal:PORT/mcp`.
+- **Other machine:** the key travels with every request, so put TLS in front, or use a private network such as a VPN.
+- **Tools to accept:** on the app's page, **Choose the … tools said to only read** ticks them in one go. Look at them before
+  you accept: the app itself says which tools only read.
+
 ## Connect an app without MCP
 
 An HTTP API with an OpenAPI description can be served as MCP by the engine: `keystone mcp serve <folder>` reads the
 folder's OpenAPI contract and `tools.yaml`, and serves the API's read operations as tools at `/mcp` (`--host` and
-`--port`, by default 127.0.0.1:8765). Only reads and declared simulations become tools. A caller sees only the tools
+`--port`, by default 127.0.0.1:8765, which is also bucketool's). Only reads and declared simulations become tools. A caller sees only the tools
 of its scopes if it sends `x-keystone-scopes`; without that header it sees the whole service. **It does not
 check who calls:** whoever reaches its port can list its tools, so keep it on a private network. `require_token: true` in
 `tools.yaml` refuses calls without a token; whether the token is good is for your API to say. Connect the address it

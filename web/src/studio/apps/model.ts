@@ -198,5 +198,41 @@ export const PRESETS: Preset[] = [
     id: 'rackmap', name: 'rackmap', path: '/api/v1/mcp', placeholder: 'https://rackmap.example.org/api/v1/mcp',
     note: 'Its MCP path is /api/v1/mcp, added when the address has none. Make a token there with the scope mcp:read, and give it as the key: it is sent as Authorization: Bearer.',
   },
+  {
+    id: 'llm-gateway', name: 'LLM gateway', path: '/mcp', placeholder: 'https://gateway.example.org/mcp',
+    note: 'llm-secure-gateway. The key is a virtual key with the scope mcp:tools. Its tools are those of the servers connected to the gateway.',
+  },
+  {
+    id: 'conman', name: 'conman', path: '/mcp', placeholder: 'https://conman.example.org/mcp',
+    note: 'From conman 2.10. Set MCP_ENABLED=true there. The key is an API key made under Profile, API keys (Pro), and it can do what its owner can.',
+  },
+  {
+    id: 'movexa', name: 'movexa', path: '/mcp', placeholder: 'http://movexa.internal:8080/mcp',
+    note: 'From movexa 1.1. The key is its MOVEXA_API_TOKEN. Starting and stopping runs needs MOVEXA_MCP_ALLOW_WRITES=true there.',
+  },
+  {
+    id: 'tasch', name: 'tasch', path: '/mcp', placeholder: 'http://tasch.internal:8080/mcp',
+    note: 'From tasch 0.11. Set api.enabled, auth.enabled and api.mcp there. The key is the token of one of its users, and it sees that user\'s jobs.',
+  },
+  {
+    id: 'readyhai', name: 'ReadyHai', path: '/mcp', placeholder: 'http://readyhai.internal:8790/mcp',
+    note: 'From ReadyHai 3.15. Start it with readyhai mcp --http and an address Dezent can reach. The key is its READYHAI_MCP_TOKEN.',
+  },
+  {
+    id: 'proc-sentry', name: 'proc-sentry', path: '/mcp', placeholder: 'http://node1.internal:9105/mcp',
+    note: 'From proc-sentry 1.1, one app for each machine, on its metrics port. The key is its MCP_TOKEN. It only reads.',
+  },
+  {
+    id: 'bucketool', name: 'bucketool', path: '/mcp', placeholder: 'http://backup.internal:8765/mcp',
+    note: 'From bucketool 1.4. Start it with bucketool mcp. The key is its BUCKETOOL_MCP_KEY.',
+  },
+  {
+    id: 'dbtool', name: 'dbtool', path: '/mcp', placeholder: 'http://backup.internal:8766/mcp',
+    note: 'From dbtool 1.6. Start it with dbtool mcp. The key is its DBTOOL_MCP_KEY.',
+  },
+  {
+    id: 'milbakman', name: 'milbakman', path: '/mcp', placeholder: 'http://milvus.internal:8767/mcp',
+    note: 'From milbakman 1.1. Start it with ./milvus.sh mcp. The key is its MILBAKMAN_MCP_TOKEN.',
+  },
   { id: 'any', name: 'Any MCP server', placeholder: 'https://tools.example.org/mcp', note: 'A server that speaks MCP over HTTP. Give its key if it wants one.' },
 ];
