@@ -21,7 +21,8 @@ tools marked as reads run without a person's yes. Admins connect apps under **Ap
 An HTTP API with an OpenAPI description can be served as MCP by the engine: `keystone mcp serve <folder>` reads the
 folder's OpenAPI contract and `tools.yaml`, and serves the API's read operations as tools at `/mcp` (`--host` and
 `--port`, by default 127.0.0.1:8765). Only reads and declared simulations become tools. A caller sees only the tools
-of its scopes if it sends `x-keystone-scopes`; without that header it sees the whole service. Connect the address it
+of its scopes if it sends `x-keystone-scopes`; without that header it sees the whole service. **It does not check who
+calls:** whoever reaches its port can list its tools, so keep it on a private network. Connect the address it
 serves like any other app. Its key is the token the API receives, so use the same single key for everybody.
 
 ## Rules that hold

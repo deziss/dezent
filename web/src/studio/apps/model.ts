@@ -71,8 +71,10 @@ export function withPath(url: string, path: string | undefined): string {
 export function headersOf(form: Form, before: { names: string[]; movedHost: boolean }): { headers: Record<string, string | null> } | { problem: Problem } {
   const entries: [string, string | null][] = [];
   const key = form.key.trim();
+  // a kept value is asked for by the very name it is kept under: the server compares them letter by letter
+  const keptAs = (name: string) => before.names.find(n => n.toLowerCase() === name.toLowerCase());
   if (key) entries.push(['Authorization', `Bearer ${key}`]);
-  else if (form.keyKept) entries.push(['Authorization', null]);
+  else if (form.keyKept) entries.push([keptAs('Authorization') ?? 'Authorization', null]);
   for (const row of form.rows) {
     const name = row.name.trim();
     const value = row.value.trim();
@@ -82,7 +84,7 @@ export function headersOf(form: Form, before: { names: string[]; movedHost: bool
       return { problem: { field: 'headers', message: `${name} is set by Dezent itself and can't be given.` } };
     }
     if (value) entries.push([name, value]);
-    else if (before.names.some(n => n.toLowerCase() === name.toLowerCase())) entries.push([name, null]);
+    else if (keptAs(name)) entries.push([keptAs(name)!, null]);
     else return { problem: { field: 'headers', message: `Give ${name} a value.` } };
   }
   const seen = new Set<string>();
@@ -92,7 +94,7 @@ export function headersOf(form: Form, before: { names: string[]; movedHost: bool
     seen.add(lower);
   }
   if (before.movedHost && entries.some(([, value]) => value === null)) {
-    const kept = entries.some(([name, value]) => value === null && name === 'Authorization');
+    const kept = entries.some(([name, value]) => value === null && name.toLowerCase() === 'authorization');
     return {
       problem: {
         field: kept ? 'key' : 'headers',

@@ -118,7 +118,7 @@ export function AppForm({ of: app, close, saved }: { of?: App; close: () => void
         <Button type="submit" look="solid" disabled={busy}>{app ? 'Save' : 'Connect'}</Button>
         <Button look="quiet" onClick={close}>Cancel</Button>
         <p className={cn('text-[12.5px] text-pretty', moved ? 'text-warn' : 'text-quiet')}>
-          {app && address !== app.url ? 'A new address starts with no tools accepted: accept them again.' : 'Nothing is asked of the server until you test it.'}
+          {app && address !== app.url ? 'A new address starts with no tools accepted: accept them again.' : 'Its tools are looked at next. No agent gets one before you accept it.'}
         </p>
       </div>
     </form>

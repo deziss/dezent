@@ -36,6 +36,11 @@ test('a typed key goes as a bearer header, a kept one stays as null, and nothing
   expect(headersOf(form(), none)).toEqual({ headers: {} });
 });
 
+test('a kept value is asked for by the name it is kept under, whatever its letters', () => {
+  expect(headersOf(form({ keyKept: true, rows: [{ name: 'X-TEAM', value: '' }] }), { names: ['authorization', 'x-team'], movedHost: false }))
+    .toEqual({ headers: { authorization: null, 'x-team': null } });
+});
+
 test('other headers are merged with the key, a kept value keeps its place, and a new one needs a value', () => {
   const rows = [{ name: 'X-Team', value: 'a' }, { name: 'X-Old', value: '' }];
   expect(headersOf(form({ key: 'k', rows }), { names: ['X-Old'], movedHost: false })).toEqual({
