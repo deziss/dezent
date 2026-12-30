@@ -32,11 +32,11 @@ dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8", "mypy>=1.13"]
 # PyPI has a keystone-core of somebody else. Every keystone package comes from our fork, at one commit, and never by its
 # name alone. All five must name the same commit.
 [tool.uv.sources]
-keystone-core = { git = "https://github.com/deziss/keystone-agents", rev = "28d204e217c651a61189f2d41a51b79e947b680b", subdirectory = "packages/core" }
-keystone-verify = { git = "https://github.com/deziss/keystone-agents", rev = "28d204e217c651a61189f2d41a51b79e947b680b", subdirectory = "packages/verify" }
-keystone-voice = { git = "https://github.com/deziss/keystone-agents", rev = "28d204e217c651a61189f2d41a51b79e947b680b", subdirectory = "packages/voice" }
-keystone-computer = { git = "https://github.com/deziss/keystone-agents", rev = "28d204e217c651a61189f2d41a51b79e947b680b", subdirectory = "packages/computer" }
-keystone-agents = { git = "https://github.com/deziss/keystone-agents", rev = "28d204e217c651a61189f2d41a51b79e947b680b", subdirectory = "packages/agents" }
+keystone-core = { git = "https://github.com/deziss/keystone-agents", rev = "f68ebbd120dc2e0e5b92b8f0372fd1b8a31ac151", subdirectory = "packages/core" }
+keystone-verify = { git = "https://github.com/deziss/keystone-agents", rev = "f68ebbd120dc2e0e5b92b8f0372fd1b8a31ac151", subdirectory = "packages/verify" }
+keystone-voice = { git = "https://github.com/deziss/keystone-agents", rev = "f68ebbd120dc2e0e5b92b8f0372fd1b8a31ac151", subdirectory = "packages/voice" }
+keystone-computer = { git = "https://github.com/deziss/keystone-agents", rev = "f68ebbd120dc2e0e5b92b8f0372fd1b8a31ac151", subdirectory = "packages/computer" }
+keystone-agents = { git = "https://github.com/deziss/keystone-agents", rev = "f68ebbd120dc2e0e5b92b8f0372fd1b8a31ac151", subdirectory = "packages/agents" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dezent"]

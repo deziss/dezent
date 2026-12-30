@@ -9,9 +9,9 @@ they did and what it cost.
 |---|---|
 | Chat | Talk to your agents, with sources, files and approvals |
 | Agents | Build and change agents in the browser, with versions and rollback |
-| Apps | Connect your apps as tools, and choose which agent may use what |
+| Apps | Connect your apps as tools, and choose which agent may use what ([more](docs/apps.md)) |
 | Runs | Every run with its steps, failures, tokens and cost |
-| Tests | Saved questions that an agent has to pass before a new version goes live |
+| Tests | Saved questions, run against a draft or an earlier version; if you want, one must pass them to be saved ([more](docs/tests.md)) |
 
 It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Python library for teams of agents.
 
