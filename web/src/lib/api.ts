@@ -7,6 +7,8 @@ export class Refused extends Error {
     readonly code: string,
     reason: string,
     readonly fix?: string | null,
+    /** The problems of a refusal that lists them (422): each with where it is. */
+    readonly problems: { where: string; message: string; code?: string }[] = [],
   ) {
     super(reason);
   }
@@ -19,6 +21,9 @@ export interface Ask {
   headers?: Record<string, string>;
   signal?: AbortSignal;
 }
+
+const isProblem = (p: unknown): p is { where?: unknown; code?: unknown; message: string } =>
+  !!p && typeof p === 'object' && typeof (p as { message?: unknown }).message === 'string';
 
 let signedOut = () => {};
 /** Called when the server no longer knows who asks. */
@@ -40,12 +45,13 @@ export async function send(path: string, { method, json, body, headers, signal }
   }
   if (answer.ok) return answer;
   if (answer.status === 401 && path !== '/me') signedOut();
-  const said = (await answer.json().catch(() => null))?.detail;
+  const said: { code?: unknown; reason?: unknown; fix?: unknown; problems?: unknown } | undefined = (await answer.json().catch(() => null))?.detail;
   throw new Refused(
     answer.status,
-    said?.code ?? 'http',
+    typeof said?.code === 'string' ? said.code : 'http',
     typeof said?.reason === 'string' ? said.reason : `The server answered with an error (${answer.status}).`,
-    said?.fix,
+    typeof said?.fix === 'string' ? said.fix : null,
+    Array.isArray(said?.problems) ? said.problems.filter(isProblem).map(p => ({ where: String(p.where ?? ''), message: p.message, ...(typeof p.code === 'string' && { code: p.code })})) : [],
   );
 }
 

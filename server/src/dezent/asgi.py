@@ -15,6 +15,9 @@ from keystone.server.errors import refuse_alike
 
 from dezent import __version__
 from dezent.auth import DezentAuth, SameOrigin
+from dezent.bench.routes import bench_routes
+from dezent.bench.running import Bench
+from dezent.bench.store import Store
 from dezent.database import Database
 from dezent.oidc import Provider
 from dezent.people import People
@@ -50,13 +53,19 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
         trust_email=settings.oidc_trust_email)
     api = create_app(keystone, auth=auth)
     people_routes(api, auth)
+    bench = Bench(keystone, Store(db))
+    bench_routes(api, bench)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await db.open()
         try:
             async with api.router.lifespan_context(api):  # Starlette runs only that of the outermost app
-                yield
+                await bench.open()
+                try:
+                    yield
+                finally:
+                    await bench.close()
         finally:
             if provider is not None:
                 await provider.close()

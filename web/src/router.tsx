@@ -45,12 +45,14 @@ const studio = STUDIO.flatMap(([page, from]) => {
   const component = lazyRouteComponent(from);
   return ['', '/$name'].map(one => createRoute({ getParentRoute: () => inside, path: PATHS[page] + one, component }));
 });
+/** One run of a suite: its own address under the tests, so it is not a suite named `runs`. */
+const testRun = createRoute({ getParentRoute: () => inside, path: `${PATHS.tests}/runs/$run`, component: lazyRouteComponent(() => import('@/studio/tests')) });
 export const router = createRouter({
   history: address,
   routeTree: root.addChildren([
     login,
     inside.addChildren([
-      at('/', Chat), at('/chat/$chat', Chat), ...PAGES.map(([page, component]) => at(PATHS[page], component)), ...studio,
+      at('/', Chat), at('/chat/$chat', Chat), ...PAGES.map(([page, component]) => at(PATHS[page], component)), ...studio, testRun,
       at('/library', () => <Navigate to={PATHS.folder} replace />), at('/settings', Settings), at('/settings/$page', Settings), at('$', Nowhere),
     ]),
   ]),

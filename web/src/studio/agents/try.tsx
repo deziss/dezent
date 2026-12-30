@@ -5,6 +5,7 @@ import { why } from '@/lib/api';
 import { tryDraft, type Doc, type Parts, type Tried } from '@/lib/data/specs';
 import { Text } from '@/parts/text';
 import { Button, Field } from '@/ui';
+import { AgentSuites } from '@/studio/tests/AgentTests';
 import { Tag, Writes } from './parts';
 
 interface Props {
@@ -74,6 +75,7 @@ export function Try({ name, doc, parts, ready }: Props) {
           </div>
         </section>
       )}
+      <AgentSuites name={name} doc={doc} ready={ready} />
     </div>
   );
 }
