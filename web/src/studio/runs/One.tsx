@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Refused, why } from '@/lib/api';
 import { type RunDetail, type Step, useRun } from '@/lib/data';
 import { cn, lasted } from '@/lib/format';
+import { Text } from '@/parts/text';
 import { Empty, Lines, Page, Section } from '@/ui';
 import { OUTCOME_WORDS, shares, tokensOf } from './logic';
 import { FULL, Kinds, money, Result, stamp } from './parts';
@@ -25,10 +26,12 @@ export function One({ id }: { id: string }) {
       <p className="nums -mt-2 text-[12.5px] text-quiet">{run.code} · {stamp(run.created_at)}</p>
       <Summary run={run} />
       <Section title="Question">
-        {run.private ? <Private /> : <Words text={run.question} none="No question was kept." />}
+        {run.private ? <Private /> : <Words text={run.question} />}
       </Section>
       <Section title="Answer">
-        {run.private ? <Private /> : <Words text={run.text} none="No answer was kept: the run did not end with one." />}
+        {run.private ? <Private /> : run.text
+          ? <div className="answer max-w-[68ch]"><Text>{run.text}</Text></div>
+          : <p className="text-quiet">No answer was kept: the run did not end with one.</p>}
       </Section>
       <Checks run={run} />
       <Section title="Tokens">
@@ -43,8 +46,8 @@ export function One({ id }: { id: string }) {
 }
 
 const Private = () => <p className="text-pretty text-quiet">This run was in a private chat, so its text is not shown here.</p>;
-const Words = ({ text, none }: { text: string; none: string }) =>
-  text ? <p className="max-w-[68ch] whitespace-pre-line text-pretty">{text}</p> : <p className="text-quiet">{none}</p>;
+const Words = ({ text }: { text: string }) =>
+  text ? <p className="max-w-[68ch] whitespace-pre-line text-pretty">{text}</p> : <p className="text-quiet">No question was kept.</p>;
 
 function Summary({ run }: { run: RunDetail }) {
   const row = (name: string, value: ReactNode) => (
