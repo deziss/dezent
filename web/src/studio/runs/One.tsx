@@ -33,7 +33,7 @@ export function One({ id }: { id: string }) {
       <Checks run={run} />
       <Section title="Tokens">
         <Kinds kinds={run.tokens} />
-        <p className="text-[12.5px] text-quiet">{FULL.format(tokensOf(run.tokens))} in all: input and output, of which the parts stand under them.</p>
+        <p className="text-[12.5px] text-quiet">{FULL.format(tokensOf(run.tokens))} in all.</p>
       </Section>
       <Section title="Steps" n={run.steps.length}>
         <Steps steps={run.steps} />
@@ -42,7 +42,7 @@ export function One({ id }: { id: string }) {
   );
 }
 
-const Private = () => <p className="text-pretty text-quiet">This run was in a private chat. Its question and answer are not kept here.</p>;
+const Private = () => <p className="text-pretty text-quiet">This run was in a private chat, so its text is not shown here.</p>;
 const Words = ({ text, none }: { text: string; none: string }) =>
   text ? <p className="max-w-[68ch] whitespace-pre-line text-pretty">{text}</p> : <p className="text-quiet">{none}</p>;
 
@@ -69,9 +69,9 @@ function Checks({ run }: { run: RunDetail }) {
   const none = !run.flags.length && !run.sent_back.length;
   return (
     <Section title="What the checks said">
-      {none ? <p className="text-quiet">No check said anything about it{run.private ? ' (the flags of a private chat are not kept)' : ''}.</p> : (
+      {none ? <p className="text-quiet">No check said anything about it{run.private ? ' (the flags of a private chat are not shown)' : ''}.</p> : (
         <ul className="grid gap-2 text-[13px]">
-          {run.sent_back.map(name => <li key={`s-${name}`} className="rounded-lg border bg-card px-3 py-2"><b className="font-medium">Sent a draft back</b>: {name}</li>)}
+          {run.sent_back.map((name, n) => <li key={`s-${n}`} className="rounded-lg border bg-card px-3 py-2"><b className="font-medium">Sent a draft back</b>: {name}</li>)}
           {run.flags.map((flag, n) => <li key={`f-${n}`} className="rounded-lg border bg-card px-3 py-2 text-pretty">{flag}</li>)}
         </ul>
       )}

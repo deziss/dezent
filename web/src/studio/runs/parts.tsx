@@ -42,9 +42,12 @@ export function Result({ outcome }: { outcome: Outcome }) {
 }
 
 /** What the tokens were, kind by kind. The parts of input and output stand under them. */
+/** Each part under what it is a part of. */
+const ORDER = ['in', 'cached', 'stored', 'out', 'reasoning'];
+const place = (kind: string) => (ORDER.includes(kind) ? ORDER.indexOf(kind) : ORDER.length);
 export function Kinds({ kinds }: { kinds: Record<string, number> }) {
   // the parts of input and output are shown only where there were some
-  const shown = Object.entries(kinds).filter(([kind, n]) => !isPart(kind) || n > 0).sort(([a], [b]) => Number(isPart(a)) - Number(isPart(b)));
+  const shown = Object.entries(kinds).filter(([kind, n]) => !isPart(kind) || n > 0).sort(([a], [b]) => place(a) - place(b));
   if (!shown.length) return <p className="text-[12.5px] text-quiet">No tokens were reported.</p>;
   return (
     <dl className="nums grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-[13px]">

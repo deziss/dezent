@@ -58,14 +58,14 @@ function Totals({ rows, days, result }: { rows: DayTotal[]; days: string[]; resu
           <dl className={cn('grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-line', hasPrice ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
             <Tile name="Runs" value={FULL.format(sum.runs)} note={`${sum.failed} failed · ${sum.cancelled} cancelled`} />
             <Tile name="Failed" value={FULL.format(sum.failed)} note={sum.runs ? `${Math.round((sum.failed / sum.runs) * 100)} % of the runs` : undefined} />
-            <Tile name="Tokens" value={FULL.format(sum.tokens)} note={`input and output of ${count(sum.runs, 'run')}`} />
+            <Tile name="Tokens" value={FULL.format(sum.tokens)} note={'input and output'} />
             {hasPrice && (
               <Tile name="Cost" value={money(sum.cost!)} note={sum.unpriced ? `${sum.unpriced} of ${sum.runs} runs have no price; their cost is not in this` : `all ${sum.runs} runs have a price`} />
             )}
           </dl>
           {!hasPrice && (
             <p className="text-pretty text-[12.5px] text-quiet">
-              No cost is shown: no model has a price yet. Set one per model under <code className="text-ink">models</code> in <code className="text-ink">studio/keystone.yaml</code> (<code className="text-ink">price</code>, per million tokens).
+              No cost is shown: none of these runs has a price. Set prices per model under <code className="text-ink">models</code> in <code className="text-ink">studio/keystone.yaml</code> (<code className="text-ink">price</code>, per million tokens).
             </p>
           )}
           {hasPrice && (
@@ -139,7 +139,7 @@ function RunLine({ run: r }: { run: RunRow }) {
     <li className="border-b last:border-0">
       <Link to={`/runs/${encodeURIComponent(r.run_id)}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-3 hover:text-accent sm:grid-cols-[minmax(0,1fr)_7rem_6rem_6rem_6rem] sm:items-center">
         <span className="grid min-w-0">
-          <span className="truncate font-medium">{r.private ? 'A private chat: no text is kept' : r.question || 'No question kept'}</span>
+          <span className="truncate font-medium">{r.private ? 'From a private chat' : r.question || 'No question kept'}</span>
           <span className="truncate text-[12.5px] text-quiet">{r.agent} · {stamp(r.created_at)}</span>
         </span>
         <span><Result outcome={r.outcome} /></span>
