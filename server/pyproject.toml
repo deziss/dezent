@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dezent"
-version = "0.2.0"
+version = "0.2.1"
 description = "The server of Dezent: sign-in, people and the studio around a keystone-agents project."
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12,<3.14"

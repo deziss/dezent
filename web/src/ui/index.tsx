@@ -233,7 +233,7 @@ export function Row({ icon, title, say, end, under, go, className }: {
         <span className="flex min-w-0 flex-1 items-start gap-3">{inner}</span>
       )}
       {end && <span className="flex shrink-0 items-center gap-1">{end}</span>}
-      {under && <div className="w-full pl-8">{under}</div>}
+      {under && <div className={cn('w-full', icon && 'pl-8')}>{under}</div>}
     </li>
   );
 }

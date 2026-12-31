@@ -57,6 +57,13 @@ test('agents are listed busiest first, and the chart keeps five agents and folds
   expect(chart.bars.reduce((s, b) => s + b.total, 0)).toBe(rows.reduce((s, r) => s + r.tokens.in, 0));
 });
 
+test('the agent that used the most is never folded into Other, however few its runs or late its name', () => {
+  const rows = ['a', 'b', 'c', 'd', 'e', 'z'].map((agent, n) =>
+    day('2026-12-30', agent, { runs: agent === 'z' ? 1 : 9, tokens: { in: agent === 'z' ? 900 : 10 + n, out: 0 }, cost: agent === 'a' ? 5 : 1, unpriced: 0 }));
+  expect(bars(rows, ['2026-12-30'], 'tokens').series).toEqual(['b', 'c', 'd', 'e', 'z', OTHER]);
+  expect(bars(rows, ['2026-12-30'], 'cost').series).toContain('a');
+});
+
 test('a cost bar leaves unpriced runs out of the height and says how many they were', () => {
   const rows = [day('2026-12-30', 'desk', { cost: 0.25, unpriced: 0 }), day('2026-12-30', 'planner', { cost: null, unpriced: 4 })];
   const chart = bars(rows, ['2026-12-30'], 'cost');

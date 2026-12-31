@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { cn, count } from '@/lib/format';
 import type { AppTool, ToolState } from '@/lib/data';
 import { OnOff } from '@/ui';
-import { changesOf, coveredBy, paramsOf } from './model';
+import { changesOf, claimsOf, coveredBy, paramsOf } from './model';
 
 const STATE: Record<ToolState, { say: string; cls: string }> = {
   new: { say: 'New', cls: 'bg-accent-soft text-accent' },
@@ -31,9 +31,7 @@ function ToolRow({ tool, on, toggle, reads, setReads, busy }: {
   const params = paramsOf(tool.parameters);
   const pattern = coveredBy(reads, tool.name);
   const gone = tool.state === 'gone';
-  /* Only what the server really says: its nulls are no claim. */
-  const claims = Object.entries(tool.hints).filter(([, v]) => v !== null && v !== undefined);
-  const hints = claims.length ? Object.fromEntries(claims) : null;
+  const claims = claimsOf(tool.hints);
   return (
     <li className="grid gap-2 border-b py-3 last:border-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -58,7 +56,7 @@ function ToolRow({ tool, on, toggle, reads, setReads, busy }: {
           Takes: {params.map(p => `${p.name} (${p.type}${p.required ? ', needed' : ''})`).join(', ')}
         </p>
       )}
-      {hints && <p className="font-mono text-[12px] break-all text-quiet">The server says: {JSON.stringify(hints)}. A claim only, not checked here.</p>}
+      {claims.length > 0 && <p className="text-[12.5px] text-pretty text-quiet">The server says: {claims.join(', ')}. A claim only, not checked here.</p>}
       {changed.length > 0 && (
         <div className="grid gap-2 rounded-lg border border-warn/40 bg-warn-soft p-3 text-[12.5px]">
           <p className="font-medium text-warn">Changed since it was accepted: {changed.map(f => FIELD[f]).join(', ')}</p>
