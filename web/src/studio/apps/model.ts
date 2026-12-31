@@ -159,6 +159,17 @@ export function coveredBy(reads: string[], name: string): string | null {
 const globs = (pattern: string, name: string) =>
   new RegExp(`^${pattern.split('*').map(part => part.split('?').map(x => x.replace(/[.+^${}()|[\]\\]/g, '\\$&')).join('.')).join('.*')}$`).test(name);
 
+const CLAIMS: Record<string, [yes: string, no: string]> = {
+  readOnlyHint: ['only reads', 'can change things'],
+  destructiveHint: ['can delete or overwrite', 'deletes nothing'],
+  idempotentHint: ['safe to repeat', 'repeating it does more'],
+  openWorldHint: ['reaches outside systems', 'stays in its own system'],
+};
+/** What a server claims of a tool, in words. Its nulls are no claim, and a hint without words here is shown as it is. */
+export const claimsOf = (hints: Record<string, unknown>): string[] =>
+  Object.entries(hints).filter(([, v]) => v !== null && v !== undefined)
+    .map(([name, v]) => (Object.hasOwn(CLAIMS, name) && typeof v === 'boolean' ? CLAIMS[name][v ? 0 : 1] : `${name}: ${JSON.stringify(v)}`));
+
 /** The parameters of a tool, in a line each. `parameters` is the JSON schema the server gave. */
 export function paramsOf(schema: Record<string, unknown>): { name: string; type: string; required: boolean; about: string }[] {
   const props = (schema.properties ?? {}) as Record<string, { type?: unknown; description?: unknown }>;

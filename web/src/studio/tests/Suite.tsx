@@ -170,13 +170,13 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
           <ProblemList list={at('agent')} />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          <label className="grid gap-1.5 text-[13px] font-medium">Times each case runs
+          <label className="grid content-start gap-1.5 text-[13px] font-medium">Times each case runs
             <Field type="number" min={1} max={10} inputMode="numeric" value={draft.runs} className="font-normal"
               aria-invalid={at('runs').length > 0} onChange={e => change({ ...draft, runs: Number(e.target.value) })} />
             <span className="text-[12.5px] font-normal text-quiet">From 1 to 10.</span>
             <ProblemList list={at('runs')} />
           </label>
-          <label className="grid gap-1.5 text-[13px] font-medium">Share that must pass
+          <label className="grid content-start gap-1.5 text-[13px] font-medium">Share that must pass
             <span className="flex items-center gap-2">
               <Field type="number" min={0} max={100} inputMode="numeric" value={shareOf(draft.pass_rate)} className="font-normal"
                 aria-invalid={at('pass_rate').length > 0} onChange={e => change({ ...draft, pass_rate: rateOf(Number(e.target.value)) })} />
@@ -184,7 +184,7 @@ function SuiteEditor({ id, saved, agent, ask }: EditorProps) {
             </span>
             <ProblemList list={at('pass_rate')} />
           </label>
-          <div className="grid gap-1.5 text-[13px] font-medium">
+          <div className="grid content-start gap-1.5 text-[13px] font-medium">
             <span>Required</span>
             <span className="flex items-start gap-3">
               <OnOff name="Required before a new version is saved" on={draft.required} set={required => change({ ...draft, required })} />

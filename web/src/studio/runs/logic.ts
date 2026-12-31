@@ -104,10 +104,11 @@ export interface Bar {
   unpriced: number;
   parts: { agent: string; value: number }[];
 }
-/** One bar per UTC day, split by agent. The agents that used the most tokens keep their own series; the rest are
+/** One bar per UTC day, split by agent. The agents with the most of what is shown keep their own series; the rest are
  *  "Other". The series stand in alphabetical order, so a colour stays with its agent while the window stays the same. */
 export function bars(rows: DayTotal[], days: string[], metric: 'tokens' | 'cost') {
-  const volume = byAgent(rows);
+  const of = (a: AgentSum) => (metric === 'tokens' ? a.tokens : (a.cost ?? 0));
+  const volume = byAgent(rows).sort((a, b) => of(b) - of(a)); // where they are level, the one with more runs
   const kept = new Set(volume.slice(0, MOST_SERIES).map(a => a.agent));
   const named = (agent: string) => (kept.has(agent) ? agent : OTHER);
   const series = [...new Set(volume.map(a => named(a.agent)))].sort((a, b) => (a === OTHER ? 1 : b === OTHER ? -1 : a.localeCompare(b)));

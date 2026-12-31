@@ -58,7 +58,7 @@ function Totals({ rows, days, result }: { rows: DayTotal[]; days: string[]; resu
           <dl className={cn('grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-line', hasPrice ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
             <Tile name="Runs" value={FULL.format(sum.runs)} note={`${sum.failed} failed · ${sum.cancelled} cancelled`} />
             <Tile name="Failed" value={FULL.format(sum.failed)} note={sum.runs ? `${Math.round((sum.failed / sum.runs) * 100)} % of the runs` : undefined} />
-            <Tile name="Tokens" value={FULL.format(sum.tokens)} note={'input and output'} />
+            <Tile name="Tokens" value={FULL.format(sum.tokens)} note="input and output" className={hasPrice ? undefined : 'max-sm:col-span-2'} />
             {hasPrice && (
               <Tile name="Cost" value={money(sum.cost!)} note={sum.unpriced ? `${sum.unpriced} of ${sum.runs} runs have no price; their cost is not in this` : `all ${sum.runs} runs have a price`} />
             )}

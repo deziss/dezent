@@ -135,7 +135,7 @@ function Approve({ of, actions }: { of: Waiting; actions: Action[] }) {
         <ShieldCheckIcon className="size-[18px] text-warn" />
         {one ? `${words(one.name)}?` : `Do these ${actions.length} things?`}
       </p>
-      {actions.map((a, i) => (
+      {actions.map((a, i) => (!one || Object.keys(a.args).length > 0) && (
         <dl key={i} className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 rounded-lg bg-side px-3.5 py-2.5">
           {!one && <dt className="col-span-2 font-medium">{words(a.name)}</dt>}
           {Object.entries(a.args).map(([name, value]) => (

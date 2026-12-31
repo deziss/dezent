@@ -20,9 +20,9 @@ export const stamp = (at: string) =>
 /** Said on every page of the runs: they are kept for a while, and they are not a bill. */
 export const NOT_A_BILL = 'Runs are kept for a limited time. These totals are not a bill: they count the tokens the models reported.';
 
-export function Tile({ name, value, note }: { name: string; value: ReactNode; note?: ReactNode }) {
+export function Tile({ name, value, note, className }: { name: string; value: ReactNode; note?: ReactNode; className?: string }) {
   return (
-    <div className="grid min-w-0 content-start gap-0.5 bg-card px-3.5 py-3">
+    <div className={cn('grid min-w-0 content-start gap-0.5 bg-card px-3.5 py-3', className)}>
       <dt className="text-[12.5px] text-quiet">{name}</dt>
       <dd className="nums text-xl font-semibold wrap-anywhere">{value}</dd>
       {note && <p className="text-[12.5px] text-pretty text-quiet">{note}</p>}
