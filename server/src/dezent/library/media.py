@@ -50,7 +50,7 @@ SILENT = 200.0
 """A window of sound whose loudness is below this (of 32767) is silence."""
 RATE = 16_000
 NICE = 10
-MEMORY = 2 * 1024 * 1024 * 1024
+MEMORY = 3 * 1024 * 1024 * 1024
 MAGIC_PICTURE = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
 MAGIC_VIDEO_BRANDS = frozenset({b"ftyp"})
 WEBM = b"\x1a\x45\xdf\xa3"
@@ -84,7 +84,10 @@ def _limits() -> None:
 def _args(tool: str, *args: str) -> list[str]:
     head = ["-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file"]
     if tool == "ffmpeg":
-        return [_tool("ffmpeg"), *head, "-threads", "2", *args]
+        # Threads are named for the input and for the output: an encoder left alone takes one for each core, and their
+        # memory goes over the limit with a large picture.
+        *rest, out = args
+        return [_tool("ffmpeg"), *head, "-filter_threads", "1", "-threads", "2", *rest, "-threads", "2", out]
     return [_tool("ffprobe"), "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", *args]
 
 
@@ -151,6 +154,9 @@ def check(found: Probe, kind: Kind) -> tuple[int, int, float | None]:
         raise MediaError("the video has no length")
     if found.seconds > SECONDS:
         raise MediaError("the video is longer than 30 minutes")
+    turned = next((d["rotation"] for d in found.video.get("side_data_list", []) if "rotation" in d), 0)
+    if round(float(turned)) % 180:  # a phone's video lies on its side and says so
+        width, height = height, width
     return width, height, found.seconds
 
 
@@ -160,60 +166,33 @@ def _size(width: int, height: int) -> tuple[int, int]:
     return max(2, round(width * scale) // 2 * 2), max(2, round(height * scale) // 2 * 2)
 
 
-async def picture_parts(path: Path, work: Path, width: int, height: int) -> tuple[list[Path], bool]:
-    """The picture upright, without its metadata, at most SIDE long; a very tall one cut into overlapping parts. The
-    second value says whether there were more parts than PARTS."""
-    await asyncio.to_thread(work.mkdir, parents=True, exist_ok=True)
-    w, h = _size(width, height)
-    whole = work / "whole.jpg"
+async def _still(path: Path, out: Path, *filters: str) -> Path:
+    vf = ["-vf", ",".join(filters)] if filters else []
     await _run(
-        _args(
-            "ffmpeg",
-            "-i",
-            str(path),
-            "-map_metadata",
-            "-1",
-            "-an",
-            "-frames:v",
-            "1",
-            "-vf",
-            f"scale={w}:{h}",
-            "-q:v",
-            "3",
-            str(whole),
-        ),
+        _args("ffmpeg", "-i", str(path), "-map_metadata", "-1", "-an", "-frames:v", "1", *vf, "-q:v", "2", str(out)),
         120,
     )
-    if h <= PART_RATIO * w:
-        return [whole], False
-    part = 2 * w
-    step = int(part * 0.85)
-    starts = list(range(0, max(1, h - part), step))
-    starts.append(h - part)
-    starts = sorted(set(starts))
-    more = len(starts) > PARTS
-    out: list[Path] = []
-    for i, top in enumerate(starts[:PARTS]):
-        piece = work / f"part-{i:02d}.jpg"
-        await _run(
-            _args(
-                "ffmpeg",
-                "-i",
-                str(whole),
-                "-map_metadata",
-                "-1",
-                "-frames:v",
-                "1",
-                "-vf",
-                f"crop={w}:{part}:0:{top}",
-                "-q:v",
-                "3",
-                str(piece),
-            ),
-            60,
-        )
-        out.append(piece)
-    return out, more
+    return out
+
+
+async def picture_parts(path: Path, work: Path) -> tuple[list[Path], bool]:
+    """The picture upright, without its metadata, at most SIDE long; a very tall one is cut into overlapping parts
+    before it is made smaller, so its text stays readable. The second value says whether there were more parts than
+    PARTS. Sizes are those of the upright picture: a phone's photo is often stored lying on its side."""
+    await asyncio.to_thread(work.mkdir, parents=True, exist_ok=True)
+    upright = await _still(path, work / "upright.jpg")
+    width, height, _ = check(await probe(upright), "picture")
+    if height <= PART_RATIO * width:
+        w, h = _size(width, height)
+        return [await _still(upright, work / "whole.jpg", f"scale={w}:{h}")], False
+    part = 2 * width
+    starts = sorted({*range(0, height - part, int(part * 0.85)), height - part})
+    w, h = _size(width, part)
+    out = [
+        await _still(upright, work / f"part-{i:02d}.jpg", f"crop={width}:{part}:0:{top}", f"scale={w}:{h}")
+        for i, top in enumerate(starts[:PARTS])
+    ]
+    return out, len(starts) > PARTS
 
 
 SAMPLE_BYTES = GRID[0] * GRID[1]

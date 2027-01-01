@@ -91,7 +91,9 @@ def library_routes(api: FastAPI, library: Library) -> None:
         rows = [library.shown(row) | {"details": row["details"] or {}} for row in await library.store.all_items(me.id)]
         if format == "json":
             return Response(
-                content=json.dumps({"items": rows}, ensure_ascii=False, default=str), media_type="application/json"
+                content=json.dumps({"items": rows}, ensure_ascii=False, default=str),
+                media_type="application/json",
+                headers={"Content-Disposition": 'attachment; filename="library.json"'},
             )
         columns = [
             "id",

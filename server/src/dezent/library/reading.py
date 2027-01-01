@@ -128,6 +128,49 @@ class Reading(BaseModel):
         return out
 
 
+TEXTS = ("title", "kind", "summary", "language")
+TIMED = ("visible_text", "links", "names", "places", "dates", "steps")
+
+
+def _word(value: Any) -> str:
+    return "" if value is None or isinstance(value, (dict, list)) else str(value).strip()
+
+
+def _second(value: Any) -> float | None:
+    found = re.search(r"\d+(?:\.\d+)?", str(value)) if value is not None else None
+    return float(found.group()) if found else None
+
+
+def _tidy(data: dict[str, Any]) -> dict[str, Any]:
+    """Small slips of a model set right (a price as a number, a name without its object, null for an empty text), so
+    that one of them does not cost the whole reading. What is no detail at all is left out."""
+
+    def items(key: str) -> list[Any]:
+        value = data.get(key)
+        return value if isinstance(value, list) else [] if value is None else [value]
+
+    out: dict[str, Any] = {k: _word(data.get(k)) for k in TEXTS}
+    for key in TIMED:
+        rows = [d if isinstance(d, dict) else {"text": d} for d in items(key)]
+        out[key] = [
+            {"text": _word(d.get("text")), "at_seconds": _second(d.get("at_seconds"))}
+            for d in rows
+            if _word(d.get("text"))
+        ]
+    products = [d if isinstance(d, dict) else {"name": d} for d in items("products")]
+    out["products"] = [
+        {
+            "name": _word(d.get("name")),
+            "price": _word(d.get("price")) or None,
+            "at_seconds": _second(d.get("at_seconds")),
+        }
+        for d in products
+        if _word(d.get("name"))
+    ]
+    out["tags"] = [t for t in (_word(t) for t in items("tags")) if t]
+    return out
+
+
 def parse(answer: str) -> Reading | None:
     """The one object in an answer, as the fixed shape; None when it is not that."""
     text = THINK.sub("", answer).strip()
@@ -141,10 +184,10 @@ def parse(answer: str) -> Reading | None:
         data = json.loads(text[start : end + 1])
     except ValueError:
         return None
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or not data.keys() & Reading.model_fields.keys():
         return None
     try:
-        return Reading.model_validate(data)
+        return Reading.model_validate(_tidy(data))
     except ValueError:
         return None
 
@@ -278,8 +321,16 @@ class EmbedError(Exception):
 
 
 def vector_bytes(vector: np.ndarray) -> bytes:
-    return vector.astype("<f4").tobytes()
+    return vector.astype("<f2").tobytes()
 
 
-def vector_of(raw: bytes) -> np.ndarray:
-    return np.frombuffer(raw, dtype="<f4")
+def nearness(raw: Sequence[bytes], question: np.ndarray) -> list[float]:
+    """Cosine similarity of each kept vector to the question; one of another length (another model) counts as 0."""
+    size = question.size * 2
+    fits = [i for i, r in enumerate(raw) if len(r) == size]
+    out = [0.0] * len(raw)
+    if fits:
+        matrix = np.frombuffer(b"".join(raw[i] for i in fits), dtype="<f2").reshape(len(fits), -1)
+        for i, value in zip(fits, matrix.astype(np.float32) @ question, strict=True):
+            out[i] = float(value)
+    return out

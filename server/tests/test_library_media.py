@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 from dezent.library import media
-from dezent.library.reading import Reading, parse
-from library_clips import make_clips
+from dezent.library.reading import Reading, nearness, parse, vector_bytes
+from library_clips import ffmpeg, make_clips
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
 
@@ -67,18 +67,60 @@ def test_a_picture_over_fifty_million_pixels_or_a_video_over_half_an_hour_is_ref
         media.check(no_length, "video")
 
 
-async def test_a_long_picture_is_cut_into_overlapping_parts_and_made_small(clips: Path, tmp_path: Path) -> None:
-    found = await media.probe(clips / "tall.png")
-    width, height, _ = media.check(found, "picture")
-    parts, more = await media.picture_parts(clips / "tall.png", tmp_path / "work", width, height)
+async def _size(path: Path) -> tuple[int, int]:
+    info = (await media.probe(path)).video
+    assert info is not None
+    assert info["codec_name"] == "mjpeg"
+    return int(info["width"]), int(info["height"])
+
+
+async def test_a_long_picture_is_cut_before_it_is_made_small_so_its_text_stays_readable(tmp_path: Path) -> None:
+    tall = tmp_path / "tall.png"
+    ffmpeg("-f", "lavfi", "-i", "testsrc=s=1080x8000", "-frames:v", "1", str(tall))
+    parts, more = await media.picture_parts(tall, tmp_path / "work")
     assert not more
-    assert len(parts) == 2  # 800 x 2400 becomes 682 x 2048: more than three times as high as wide
+    assert len(parts) == 5  # 2160 high each, overlapping
     for part in parts:
-        info = (await media.probe(part)).video
-        assert info is not None
-        assert info["codec_name"] == "mjpeg"
-        assert max(int(info["width"]), int(info["height"])) <= media.SIDE
-        assert int(info["height"]) <= 2 * int(info["width"])
+        width, height = await _size(part)
+        assert width >= 1000
+        assert height <= media.SIDE
+
+
+async def test_a_photo_stored_on_its_side_is_read_upright_and_undistorted(tmp_path: Path) -> None:
+    plain = tmp_path / "plain.jpg"
+    ffmpeg("-f", "lavfi", "-i", "testsrc=s=400x200", "-frames:v", "1", str(plain))
+    raw = plain.read_bytes()
+    exif = (
+        b"Exif\x00\x00MM\x00*\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00\x00\x00\x00\x00"
+    )
+    turned = tmp_path / "turned.jpg"
+    turned.write_bytes(raw[:2] + b"\xff\xe1" + (len(exif) + 2).to_bytes(2, "big") + exif + raw[2:])
+    parts, _ = await media.picture_parts(turned, tmp_path / "work")
+    assert await _size(parts[0]) == (200, 400)
+
+
+def test_a_video_filmed_upright_has_its_sizes_as_it_is_seen() -> None:
+    lying = {"codec_name": "h264", "width": 1920, "height": 1080, "side_data_list": [{"rotation": -90}]}
+    assert media.check(media.Probe("mp4", 5.0, lying, True), "video") == (1080, 1920, 5.0)
+
+
+def test_small_slips_of_a_model_do_not_cost_the_reading() -> None:
+    found = parse(
+        '{"title": null, "names": ["Asha", null], "products": [{"name": "Mug", "price": 499}, {"price": 3}], '
+        '"steps": {"text": "Stir", "at_seconds": "12.5 s"}, "tags": "food", "places": null}'
+    )
+    assert found is not None
+    assert found.title == ""
+    assert [n.text for n in found.names] == ["Asha"]
+    assert [(p.name, p.price) for p in found.products] == [("Mug", "499")]
+    assert found.steps[0].at_seconds == 12.5
+    assert found.tags == ["food"]
+
+
+def test_nearness_passes_over_vectors_of_another_model() -> None:
+    question = np.array([1, 0, 0, 0], np.float32)
+    kept = [vector_bytes(question), vector_bytes(np.ones(3, np.float32)), vector_bytes(np.array([0, 1, 0, 0.0]))]
+    assert nearness(kept, question) == [1.0, 0.0, 0.0]
 
 
 def test_frames_change_with_the_scene_and_come_at_least_every_ten_seconds() -> None:
@@ -162,5 +204,5 @@ def test_the_reading_answer_is_read_from_its_one_object() -> None:
     assert fenced.details() == [("12 EUR", 3.0, "text")]
     assert parse("not json") is None
     assert parse("[1, 2]") is None
-    assert parse('{"title": 5, "visible_text": "x"}') is None
+    assert parse('{"answer": "no"}') is None
     assert parse('{"title": "kept", "unknown": 1}') is not None

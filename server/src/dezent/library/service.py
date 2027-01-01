@@ -30,7 +30,7 @@ from psycopg.types.json import Jsonb
 from dezent.database import Database
 from dezent.library import media
 from dezent.library.media import MediaError
-from dezent.library.reading import BATCH, MATCH_FLOOR, TRIES, Eyes, Reading, parse, vector_bytes, vector_of
+from dezent.library.reading import BATCH, MATCH_FLOOR, TRIES, Eyes, Reading, nearness, parse, vector_bytes
 from dezent.library.store import Store
 from dezent.settings import Settings
 
@@ -40,6 +40,9 @@ RETRY_S = 20.0
 """Between tries, times the number of the try."""
 IDLE_S = 2.0
 WORKERS = 2
+ALIVE_S = 60.0
+MOST_STARTS = 8
+"""Times an item is started at all: one that takes the server down with it does not do so for ever."""
 FOUND_EACH = 5
 UNREADABLE = "[unreadable]"
 PARTS_NOTE = "the picture has more parts than are read: the first {n} are"
@@ -190,8 +193,16 @@ class Library:
     async def _read(self, row: DictRow) -> None:
         item, owner = row["id"], row["owner"]
         work = self.folder / str(owner) / "work" / str(item)
+        if row["attempts"] > MOST_STARTS:
+            await self.store.fail(item, "reading it was started many times and never ended")
+            return
+        alive = asyncio.create_task(self._alive(item))
         try:
             await self._steps(row, work)
+        except asyncio.CancelledError:
+            with contextlib.suppress(Exception):
+                await self.store.give_back(item)
+            raise
         except MediaError as exc:
             await self.store.fail(item, exc.message)
         except Exception as exc:  # a step that may pass on another try
@@ -203,7 +214,14 @@ class Library:
                 log.warning("reading %s failed for good: %s", item, problem)
                 await self.store.fail(item, problem)
         finally:
+            alive.cancel()
             shutil.rmtree(work, ignore_errors=True)
+
+    async def _alive(self, item: UUID) -> None:
+        while True:
+            await asyncio.sleep(ALIVE_S)
+            with contextlib.suppress(Exception):
+                await self.store.alive(item)
 
     async def _steps(self, row: DictRow, work: Path) -> None:
         item, owner = row["id"], row["owner"]
@@ -216,7 +234,6 @@ class Library:
         pieces = math.ceil((row["seconds"] or 0.0) / 30) if sound else 0
         expected = len(batches) + pieces + 1
         readings: list[Reading] = []
-        skipped = 0
         for b, batch in enumerate(batches):
             step = f"seen:{b}"
             if step in done:
@@ -228,12 +245,12 @@ class Library:
             reading = await self._ask(str(owner), parts)
             first = batch[0].at
             if reading is None:
-                skipped += 1
                 await self.store.add_pieces(item, step, [(0, first, "seen", UNREADABLE)])
             else:
                 readings.append(reading)
                 await self.store.add_pieces(item, step, _rows_of(reading, first))
             await self.store.renew(item, _progress(len(done) + b + 1, expected))
+        skipped = await self.store.unreadable(item, UNREADABLE)  # those of an earlier try too
         spoken_ok = True
         if sound:
             spoken_ok = await self._hear(item, path, row["seconds"], done, notes, expected, len(done))
@@ -241,7 +258,7 @@ class Library:
 
     async def _plan(self, row: DictRow, path: Path, work: Path, notes: list[str]) -> tuple[list[Unit], bool]:
         if row["kind"] == "picture":
-            parts, more = await media.picture_parts(path, work, row["width"], row["height"])
+            parts, more = await media.picture_parts(path, work)
             if more:
                 notes.append(PARTS_NOTE.format(n=len(parts)))
             return [
@@ -313,6 +330,7 @@ class Library:
             final = readings[0]  # one reading is the whole: no request is spent on it again
         else:
             final = await self._merge(str(row["owner"]), seen, spoken)
+        await self.store.add_pieces(item, "final", [(0, None, "summary", f"{final.title}\n{final.summary}".strip())])
         await self._embed_pending(item)
         problems = list(notes)
         if skipped:
@@ -323,7 +341,7 @@ class Library:
         problem = "; ".join(problems)[:1000] or None
         if status == "partly" and problem is None:
             problem = "part of the item could not be read"
-        finished = await self.store.finish(
+        await self.store.finish(
             item,
             {
                 "status": status,
@@ -336,10 +354,6 @@ class Library:
                 "read_with": self.eyes.read_with(),
             },
         )
-        if finished:
-            await self.store.add_pieces(
-                item, "final", [(0, None, "summary", f"{final.title}\n{final.summary}".strip())]
-            )
 
     async def _merge(self, owner: str, seen: list[str], spoken: list[str]) -> Reading:
         """One whole made from the readings and the speech, each asked once more when the answer is not the shape."""
@@ -455,8 +469,7 @@ class Library:
                 query = (await self.eyes.embed([q]))[0]
                 rows = await self.store.vectors(owner, kind=kind, tag=tag)
                 if rows:
-                    matrix = [vector_of(r["vector"]) for r in rows]
-                    sims = [float(v @ query) for v in matrix]
+                    sims = await asyncio.to_thread(nearness, [r["vector"] for r in rows], query)
                     for i in sorted(range(len(rows)), key=lambda k: -sims[k])[:400]:
                         if sims[i] < MATCH_FLOOR:
                             break
@@ -466,6 +479,9 @@ class Library:
                         scores[key] = (best, r)
             except Exception as exc:
                 log.warning("search by meaning was not used: %s", exc)
+        if not scores:  # a whole question rarely has all its words in one place
+            for r in await self.store.search_words(owner, q, kind=kind, tag=tag, limit=400, any_word=True):
+                scores[(str(r["item"]), r["step"], int(r["n"]))] = (float(r["rank"]), r)
         by_item: dict[str, list[tuple[float, DictRow]]] = {}
         for (item, _, _), (score, r) in scores.items():
             by_item.setdefault(item, []).append((score, r))

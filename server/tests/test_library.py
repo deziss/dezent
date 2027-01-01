@@ -127,7 +127,9 @@ class Gateway:
             for i, text in enumerate(body["input"]):
                 vector = [0.0] * 8
                 for word in re.findall(r"[a-z]+", str(text).lower()):
-                    vector[VOCAB.get(word, 7)] += 1.0
+                    if word in VOCAB:
+                        vector[VOCAB[word]] += 1.0
+                vector[7] = 0.0 if any(vector) else 1.0
                 norm = sum(v * v for v in vector) ** 0.5 or 1.0
                 data.append({"index": i, "embedding": [v / norm for v in vector]})
             return {"object": "list", "data": data, "model": body["model"]}

@@ -111,9 +111,10 @@ class Store:
             await cur.executemany(sql, [(item, step, n, at, what, text[:4000]) for n, at, what, text in rows])
 
     async def unembedded(self, item: UUID, limit: int) -> list[DictRow]:
+        """Pieces without a vector. A detail of a picture gets none: it stands in the reading, which has one."""
         return await self.db.rows(
             "SELECT step, n, text FROM dezent.library_pieces WHERE item = %s AND vector IS NULL "
-            "AND text <> '' ORDER BY step, n LIMIT %s",
+            "AND text <> '' AND (what <> 'text' OR at_seconds IS NOT NULL) ORDER BY step, n LIMIT %s",
             (item, limit),
         )
 
@@ -141,6 +142,27 @@ class Store:
             )
             == 1
         )
+
+    async def alive(self, item: UUID) -> None:
+        """Says that the item is still being read here, during a step that takes long."""
+        await self.db.do(
+            "UPDATE dezent.library_items SET claimed_at = now() WHERE id = %s AND status = 'reading'", (item,)
+        )
+
+    async def give_back(self, item: UUID) -> None:
+        """This server stops: the item waits for the next one, and the try is not counted."""
+        await self.db.do(
+            "UPDATE dezent.library_items SET status = 'waiting', claimed_at = NULL, attempts = attempts - 1 "
+            "WHERE id = %s AND status = 'reading'",
+            (item,),
+        )
+
+    async def unreadable(self, item: UUID, mark: str) -> int:
+        row = await self.db.row(
+            "SELECT COUNT(*) AS n FROM dezent.library_pieces WHERE item = %s AND what = 'seen' AND text = %s",
+            (item, mark),
+        )
+        return int(row["n"]) if row else 0
 
     async def finish(self, item: UUID, values: dict[str, Any]) -> bool:
         """Sets what reading produced, if the item is still being read by the caller (not taken or deleted since)."""
@@ -171,15 +193,16 @@ class Store:
     async def again(self, owner: UUID, item: UUID, *, fresh: bool) -> bool:
         """Read it once more. `fresh` drops what was read before; otherwise the steps that are there stay."""
         async with self.db.connection() as conn:
-            if fresh:
-                await conn.execute("DELETE FROM dezent.library_pieces WHERE item = %s", (item,))
-            return (
+            taken = (
                 await conn.execute(
                     "UPDATE dezent.library_items SET status = 'waiting', attempts = 0, progress = 0, problem = NULL, "
                     "retry_at = now(), claimed_at = NULL WHERE owner = %s AND id = %s AND status <> 'reading'",
                     (owner, item),
                 )
             ).rowcount == 1
+            if taken and fresh:
+                await conn.execute("DELETE FROM dezent.library_pieces WHERE item = %s", (item,))
+            return taken
 
     async def delete(self, owner: UUID, item: UUID) -> str | None:
         row = await self.db.row(
@@ -195,14 +218,20 @@ class Store:
         return [str(r["path"]) for r in rows]
 
     async def search_words(
-        self, owner: UUID, query: str, *, kind: str | None, tag: str | None, limit: int
+        self, owner: UUID, query: str, *, kind: str | None, tag: str | None, limit: int, any_word: bool = False
     ) -> list[DictRow]:
+        """Pieces with all words of the question, or with any of them."""
         where, values = _filters(owner, kind, None, tag, alias="i")
+        asked = (
+            "replace(plainto_tsquery('simple', %s)::text, '&', '|')::tsquery"
+            if any_word
+            else "websearch_to_tsquery('simple', %s)"
+        )
         return await self.db.rows(
             "SELECT p.item, p.step, p.n, p.at_seconds, p.what, p.text, "
-            "ts_rank(p.words, websearch_to_tsquery('simple', %s)) AS rank "
+            f"ts_rank(p.words, {asked}) AS rank "
             "FROM dezent.library_pieces p JOIN dezent.library_items i ON i.id = p.item "
-            f"WHERE {where} AND p.words @@ websearch_to_tsquery('simple', %s) ORDER BY rank DESC LIMIT %s",
+            f"WHERE {where} AND p.words @@ {asked} ORDER BY rank DESC LIMIT %s",
             [query, *values, query, limit],
         )
 
