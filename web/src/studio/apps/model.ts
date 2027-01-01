@@ -201,6 +201,8 @@ export interface Preset {
   name: string;
   /** Its MCP path, added to an address that has none. */
   path?: string;
+  /** The address of a hosted app, the same for everybody. An app you run yourself has none. */
+  url?: string;
   placeholder: string;
   note: string;
 }
@@ -244,6 +246,22 @@ export const PRESETS: Preset[] = [
   {
     id: 'milbakman', name: 'milbakman', path: '/mcp', placeholder: 'http://milvus.internal:8767/mcp',
     note: 'From milbakman 1.1. Start it with ./milvus.sh mcp. The key is its MILBAKMAN_MCP_TOKEN.',
+  },
+  {
+    id: 'github', name: 'GitHub', path: '/mcp/', url: 'https://api.githubcopilot.com/mcp/', placeholder: 'https://api.githubcopilot.com/mcp/',
+    note: 'Hosted by GitHub. The key is a fine-grained personal access token. For reading only, use the address https://api.githubcopilot.com/mcp/readonly.',
+  },
+  {
+    id: 'grafana', name: 'Grafana', path: '/mcp', placeholder: 'http://grafana-mcp.internal:8000/mcp',
+    note: 'mcp-grafana. Start it with -t streamable-http --disable-write. The key is its MCP_GRAFANA_SERVER_TOKEN.',
+  },
+  {
+    id: 'argo-cd', name: 'Argo CD', path: '/mcp', placeholder: 'http://argocd-mcp.internal:3000/mcp',
+    note: 'mcp-for-argocd. Start it with http and MCP_READ_ONLY=true. The key is its MCP_AUTH_TOKEN.',
+  },
+  {
+    id: 'hugging-face', name: 'Hugging Face', path: '/mcp', url: 'https://huggingface.co/mcp', placeholder: 'https://huggingface.co/mcp',
+    note: 'Hosted by Hugging Face. The key is a token with the role read.',
   },
   { id: 'any', name: 'Any MCP server', placeholder: 'https://tools.example.org/mcp', note: 'A server that speaks MCP over HTTP. Give its key if it wants one.' },
 ];
