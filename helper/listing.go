@@ -45,6 +45,8 @@ func excluded(p place, rel string, fi os.FileInfo) string {
 		return "git"
 	case (strings.HasPrefix(name, ".") || hiddenAttr(fi)) && !p.Opts.AllowHidden:
 		return "hidden"
+	case isLinkInfo(fi): // shown as a link, never followed or moved: whose it is doesn't matter, and it can't be opened
+		return ""
 	case !p.Opts.AllowOtherOwners && foreignOwner(p.Root, rel, fi):
 		return "another owner"
 	}
