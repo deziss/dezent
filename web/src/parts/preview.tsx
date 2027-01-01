@@ -11,7 +11,7 @@ const ending = (name: string) => name.split('.').pop()!.toLowerCase();
 const PICTURE: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
 const READ = new Set(['xlsx', 'xlsm', 'xls', 'xlsb', 'ods', 'csv', 'tsv', 'docx', 'pptx', 'log', 'html', 'htm']);
 /** Shown letter by letter, with the lines they have. */
-const PLAIN = new Set(['txt', 'py', 'js', 'ts', 'sh', 'sql', 'json', 'yaml', 'yml', 'toml', 'css', 'xml', 'r']);
+const PLAIN = new Set(['txt', 'py', 'js', 'ts', 'sh', 'sql', 'json', 'yaml', 'yml', 'toml', 'css', 'xml', 'r', 'tsx', 'jsx', 'go', 'rs', 'tf', 'srt', 'vtt']);
 export const isPicture = (name: string) => ending(name) in PICTURE;
 /** Whether a file can be looked at here. */
 export const canShow = (name: string) => isPicture(name) || READ.has(ending(name)) || PLAIN.has(ending(name)) || ['pdf', 'md'].includes(ending(name));
@@ -41,6 +41,7 @@ export function Preview({ at, name }: { at: string; name: string }) {
   const kind = ending(name);
   if (isPicture(name)) return <div className="min-h-0 flex-1 overflow-auto p-4"><Picture at={at} name={name} className="mx-auto max-w-full rounded-lg bg-white" /></div>;
   if (kind === 'pdf') return <Pdf at={at} name={name} />;
+  if (kind === 'html' || kind === 'htm') return <Mockup at={at} name={name} />;
   if (kind === 'md' || PLAIN.has(kind)) return <Words at={at} plain={kind !== 'md'} />;
   return READ.has(kind) ? <Read at={at} name={name} /> : <Empty>No preview. Download it to open it.</Empty>;
 }
@@ -48,6 +49,21 @@ export function Preview({ at, name }: { at: string; name: string }) {
 function Pdf({ at, name }: { at: string; name: string }) {
   const url = useBlob(at, 'application/pdf');
   return url ? <iframe src={`${url}#toolbar=0&view=FitH`} title={name} className="min-h-[60vh] w-full flex-1 bg-white" /> : <Lines />;
+}
+
+/** A saved page, as a mockup: it is shown as a page in a frame with an empty sandbox, so no script runs and nothing loads
+    from outside. The server's content security policy allows such a frame; its source is one tab away. */
+function Mockup({ at, name }: { at: string; name: string }) {
+  const [tab, setTab] = useState('page');
+  const url = useBlob(at, 'text/html;charset=utf-8');
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 py-4">
+      <Pills name="View" of={[['page', 'Page'], ['source', 'Source']]} value={tab} go={setTab} />
+      {tab === 'source' ? <Words at={at} plain /> : url ? (
+        <iframe src={url} sandbox="" title={`Mockup: ${name}`} className="min-h-[60vh] w-full flex-1 rounded-lg bg-white" />
+      ) : <Lines />}
+    </div>
+  );
 }
 
 function Words({ at, plain }: { at: string; plain: boolean }) {

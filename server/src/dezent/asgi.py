@@ -22,8 +22,10 @@ from dezent.database import Database
 from dezent.oidc import Provider
 from dezent.people import People
 from dezent.routes import people_routes
+from dezent.search import search_changes
 from dezent.settings import Settings
 from dezent.signin import sign_in_routes
+from dezent.skills import skill_routes
 from dezent.web import web_routes
 
 log = logging.getLogger("dezent")
@@ -34,7 +36,8 @@ class StudioError(Exception):
 
 
 def load_studio(settings: Settings) -> Keystone:
-    keystone, problems = project_problems(settings.studio)
+    """What `keystone check` says about the studio, with the search of DEZENT_SEARCH_URL added when it is set."""
+    keystone, problems = project_problems(settings.studio, changes=search_changes(settings.studio, settings.search_url))
     wrong = [str(p) for p in problems if p.severity == "error"]
     if keystone is None or wrong:
         raise StudioError("\n".join([f"{settings.studio} has {len(wrong)} problem(s):", *wrong]))
@@ -83,6 +86,7 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
         """In place of keystone's, which names the agents to people who are not signed in."""
         return {"status": "ok"}
 
+    skill_routes(app, api, auth)  # before the mount: `/api/skills/starters` is not a skill's id
     app.mount("/api", api)
     if settings.web is not None:
         web_routes(app, settings.web, https=settings.https)

@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     """The folder of keystone.yaml."""
     web: Path | None = None
     """The built web app; without it only the API is served."""
+    search_url: str = ""
+    """Address of a SearXNG with `json` in its search.formats: `web_search` is given to the assistant when it is set."""
 
     login: Literal["oidc", "dev"] = "oidc"
     """`dev`: whoever opens the page is the admin. Only on this machine."""
@@ -58,6 +60,11 @@ class Settings(BaseSettings):
     def _none(cls, given: object) -> object:
         return given or None
 
+    @field_validator("search_url")
+    @classmethod
+    def _search_plain(cls, url: str) -> str:
+        return url.strip().rstrip("/")
+
     @field_validator("url")
     @classmethod
     def _plain(cls, url: str) -> str:
@@ -75,6 +82,8 @@ class Settings(BaseSettings):
         at = urlsplit(self.url)
         if at.scheme not in ("http", "https") or not at.hostname or at.path or at.query or at.username:
             raise ValueError("DEZENT_URL must be an origin, such as https://dezent.example.org")
+        if self.search_url and urlsplit(self.search_url).scheme not in ("http", "https"):
+            raise ValueError("DEZENT_SEARCH_URL must be the address of a SearXNG, such as http://searxng:8080")
         if self.login == "dev":
             if not (is_local(self.host) and is_local(at.hostname)):
                 raise ValueError("DEZENT_LOGIN=dev lets everybody in as admin, so DEZENT_HOST and DEZENT_URL must be "

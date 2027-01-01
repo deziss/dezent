@@ -2,7 +2,7 @@
    `DEZENT_SERVER=http://localhost:7411 npm run dev`. It answers from the recorded runs beside it, keeps everything in
    memory, and lets anybody in. `MOCK_LOGIN=oidc` shows the other login page, `MOCK_ROLE=user` somebody who is no admin.
    The test bench and the drafts of agents are at the end of this file. */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Me, Person, Role } from '../src/lib/data/people.ts';
 import type { RunHead, RunSide, Side, Suite, SuiteDoc, SuiteHead, SuiteRun, Attempt, Case } from '../src/lib/data/tests.ts';
@@ -15,6 +15,28 @@ const recorded = (name: string): Json[] => readFileSync(new URL(name, import.met
 const runs: Record<string, Json[]> = { swarm: recorded('./swarm.jsonl'), approval: recorded('./approval.jsonl') };
 const answer = ((runs.swarm.find(e => e.name === 'keystone.answer')!.value as Json).data as Json).text as string;
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+// Team skills: kept here, as the engine keeps them. Starters are read from the files the server ships.
+interface Shared { name: string; when: string; text: string; on: boolean; source: string | null; revision: number; created_at: string; changed_at: string; changed_by: string }
+let shared: Shared[] = [
+  { name: 'weekly-stall-report', when: 'Writes the weekly stall report. Use it on Fridays, or when somebody asks how the stalls are doing.', text: '1. List the stalls that changed this week.\n2. Note what is still open.', on: true, source: null, revision: 1, created_at: ago(9000), changed_at: ago(9000), changed_by: 'Mina Okafor' },
+  { name: 'refund-check', when: 'Checks a refund against the handbook before anybody promises it.', text: '1. Find the order.\n2. Read the policy page it names.', on: false, source: 'https://github.com/example/handbook/tree/main/refunds', revision: 2, created_at: ago(4000), changed_at: ago(600), changed_by: 'Jonas Weber' },
+];
+const starterDir = new URL('../../server/src/dezent/starter_skills/', import.meta.url);
+/** The starters, read as the server reads them: the front matter, then the text. */
+const starters = readdirSync(starterDir).sort().map(folder => {
+  const raw = readFileSync(new URL(`${folder}/SKILL.md`, starterDir), 'utf8');
+  const [, head, text] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw)!;
+  const field = (key: string) => (new RegExp(`^${key}: (.*)$`, 'm').exec(head)?.[1] ?? '').trim();
+  return { name: field('name'), when: field('description'), text: text.trim(), template: /template: "true"/.test(head) };
+});
+const parseSkill = (raw: string) => {
+  const found = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
+  if (!found) return { name: '', when: '', text: '', source: null, left_out: [], problem: 'there is no front matter: the file must start with a line of three dashes' };
+  const field = (key: string) => (new RegExp(`^${key}: (.*)$`, 'm').exec(found[1])?.[1] ?? '').trim();
+  const name = field('name'), when = field('description'), text = found[2].trim();
+  const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && name.length <= 64;
+  return { name, when, text, source: null, left_out: [], problem: !name ? 'there is no name in the front matter' : !valid ? `the name \`${name}\` can't be used: 1 to 64 letters, digits or single hyphens, such as weekly-report` : !when ? 'there is no description in the front matter' : !text ? 'there is no text after the front matter' : null };
+};
 
 const agents = [
   { name: 'festival', label: 'Festival desk', description: 'Answers questions on the stalls of the summer festival, and confirms them once somebody says yes.' },
@@ -339,6 +361,38 @@ async function answerTo(from: IncomingMessage, to: ServerResponse) {
   const search = searchParams.get('search')?.toLowerCase();
   if (path === '/threads' && search) return say(to, { chats: threads.filter(t => t.title.toLowerCase().includes(search)).map(row), next: null });
   if (method === 'GET' && lists[path]) return say(to, lists[path]());
+
+  // skills: the starters, the team's skills, and reading. Changing the team's skills is for builders and admins.
+  const editor = STUDIO[me.role].includes('agent_editing');
+  if (path === '/skills/starters' && method === 'GET') return editor ? say(to, { skills: starters }) : refuse(to, 403, 'feature.off', 'Only builders may see the starters.');
+  if (path === '/skills/read' && method === 'POST') {
+    const json = await body(from);
+    const texts = Array.isArray(json.texts) ? json.texts.map(String) : [];
+    return say(to, { skills: texts.map(parseSkill) });
+  }
+  if (path === '/skills/shared' && method === 'GET') return say(to, { skills: shared });
+  if (path === '/skills/shared' && method === 'POST') {
+    if (!editor) return refuse(to, 403, 'feature.off', 'Only builders may change skills.');
+    const json = await body(from);
+    if (shared.some(k => k.name === json.name)) return refuse(to, 409, 'skills.taken', 'There is already a skill with this name.');
+    const made: Shared = { name: String(json.name), when: String(json.when), text: String(json.text), on: json.on !== false, source: (json.source as string | null) ?? null, revision: 1, created_at: ago(0), changed_at: ago(0), changed_by: me.name ?? me.email };
+    shared.push(made);
+    return say(to, made, 201);
+  }
+  const named = /^\/skills\/shared\/([^/]+)$/.exec(path);
+  if (named && (method === 'PATCH' || method === 'DELETE')) {
+    if (!editor) return refuse(to, 403, 'feature.off', 'Only builders may change skills.');
+    const one = shared.find(k => k.name === decodeURIComponent(named[1]));
+    if (!one) return refuse(to, 404, 'not_found', 'There is no such skill.');
+    const json = method === 'PATCH' ? await body(from) : { revision: searchParams.get('revision') };
+    if (String(json.revision) !== String(one.revision)) return refuse(to, 409, 'skills.changed', 'Somebody changed this skill since you opened it.');
+    if (method === 'DELETE') {
+      shared = shared.filter(k => k !== one);
+      return say(to, { deleted: true });
+    }
+    Object.assign(one, { ...(json.when !== undefined ? { when: String(json.when) } : {}), ...(json.text !== undefined ? { text: String(json.text) } : {}), ...(json.on !== undefined ? { on: Boolean(json.on) } : {}), ...(json.source !== undefined ? { source: json.source as string | null } : {}) }, { revision: one.revision + 1, changed_at: ago(0), changed_by: me.name ?? me.email });
+    return say(to, one);
+  }
 
   // the test bench and the drafts of agents it runs against (tests/mock-bench.ts)
   if (path.startsWith('/tests') || path.startsWith('/agents/specs') || path === '/agents/parts') {

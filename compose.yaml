@@ -13,6 +13,18 @@ services:
     depends_on: {db: {condition: service_healthy}}
     stop_grace_period: 45s   # runs that are under way get 30 s to end
 
+  # Web search for the assistant, on with `docker compose --profile search up`. Dezent finds it at DEZENT_SEARCH_URL.
+  searxng:
+    image: docker.io/searxng/searxng:2026.12.29-66aa12c6f
+    profiles: [search]
+    restart: unless-stopped
+    # a new secret at each start: nothing signed with it has to outlive the container
+    entrypoint: ["/bin/sh", "-c", "SEARXNG_SECRET=$$(head -c 32 /dev/urandom | base64) exec /usr/local/searxng/entrypoint.sh"]
+    environment:
+      SEARXNG_CONTACT_URL: ${SEARXNG_CONTACT_URL:-}
+    volumes: ["./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro"]
+    # no ports: nothing outside the compose network reaches it
+
   db:
     image: postgres:18-alpine
     restart: unless-stopped

@@ -11,7 +11,6 @@ import { Browser } from '@/parts/browser';
 import { Memory } from '@/parts/pages';
 import { People } from '@/parts/people';
 import { General, Permissions } from '@/parts/settings';
-import { Skills } from '@/parts/skills';
 import { Telling } from '@/parts/telling';
 import { Usage } from '@/parts/usage';
 
@@ -36,6 +35,7 @@ export const NEEDS: Section = { name: 'Needs you', Icon: InboxIcon, places: [{ i
 export const SECTIONS: Section[] = [
   { name: 'Chat', Icon: MessageSquareIcon, places: [{ id: 'chat', name: 'New chat' }], words: 'ask' },
   { name: 'Agents', Icon: WaypointsIcon, places: [{ id: 'agents', name: 'Agents', needs: 'agent_editing' }] },
+  { name: 'Skills', Icon: SparklesIcon, places: [{ id: 'skills', name: 'Team', part: 'skills' }, { id: 'yours', name: 'Yours', part: 'skills' }] },
   { name: 'Apps', Icon: AppWindowIcon, places: [{ id: 'apps', name: 'Apps', needs: 'mcp_editing' }] },
   { name: 'Runs', Icon: ActivityIcon, places: [{ id: 'runs', name: 'Runs', needs: 'feedback_review' }] },
   { name: 'Tests', Icon: FlaskConicalIcon, places: [{ id: 'tests', name: 'Tests', needs: 'agent_editing' }] },
@@ -70,7 +70,6 @@ const SETTINGS: { name: string; of: Setting[] }[] = [
     { id: 'general', name: 'General', Icon: SlidersHorizontalIcon, Page: General, words: 'appearance light dark theme language time zone voice' },
     { id: 'notifications', name: 'Notifications', Icon: BellIcon, Page: Telling, words: 'morning brief messages quiet hours' },
     { id: 'memory', name: 'Memory', part: 'memory', Icon: BrainIcon, Page: Memory, words: 'instructions learn remember forget about you' },
-    { id: 'skills', name: 'Skills', part: 'skills', Icon: SparklesIcon, Page: Skills, words: 'how work is done steps' },
     { id: 'accounts', name: 'Accounts', needs: ['accounts', 'chat_apps'], Icon: PlugIcon, Page: Accounts, words: 'mail calendar connect telegram' },
     { id: 'browser', name: 'Browser', part: 'computer', Icon: GlobeIcon, Page: Browser, words: 'captchas sites sign-ins web clear' },
     { id: 'rules', name: 'Permissions', needs: ['rules'], Icon: ShieldCheckIcon, Page: Permissions, words: 'ask first allow never tools approval' },

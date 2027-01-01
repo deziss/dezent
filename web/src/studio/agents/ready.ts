@@ -80,7 +80,7 @@ export interface Plan {
   made: boolean;
 }
 
-const is = (app: string, server: string) => server === app || server.startsWith(`${app}-`) || server.startsWith(`${app}_`);
+export const is = (app: string, server: string) => server === app || server.startsWith(`${app}-`) || server.startsWith(`${app}_`);
 const readerOf = (server: string) => `${server.replaceAll('-', '_')}_reader`;
 
 /** What a starter would make here. `members`: those of the lead, where there is one. */

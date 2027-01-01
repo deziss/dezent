@@ -3,6 +3,7 @@ import { DownloadIcon, FileTextIcon, Trash2Icon, UploadIcon } from 'lucide-react
 import { useRef, useState } from 'react';
 import { call, send, why } from '@/lib/api';
 import { download, useDo, useFolder } from '@/lib/data';
+import { useAgents } from '@/lib/data/agents';
 import { place as at } from '@/lib/board';
 import { cn, size, when, words } from '@/lib/format';
 import { Empty, Icon, Large, Lines, Page, Row, Sure } from '@/ui';
@@ -19,6 +20,7 @@ export function Folder() {
 /** The list alone, as in the computer beside a chat. Files can be dropped on it. */
 export function FolderFiles() {
   const { data, error } = useFolder();
+  const { data: agents } = useAgents();
   const act = useDo();
   const pick = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -42,7 +44,7 @@ export function FolderFiles() {
               icon={<FileTextIcon />}
               title={f.path}
               go={canShow(f.path) ? () => setOpen(f.path) : undefined}
-              say={`${size(f.size)}, ${f.by ? `from ${words(f.by)}` : 'from you'}, ${when(f.at)}`}
+              say={`${size(f.size)}, ${f.by ? `from ${agents?.find(a => a.name === f.by)?.label ?? words(f.by)}` : 'from you'}, ${when(f.at)}`}
               end={
                 <>
                   <Icon name={`Download ${f.path}`} onClick={() => void act(() => download(at(f.path), f.path.split('/').pop()!))}><DownloadIcon /></Icon>

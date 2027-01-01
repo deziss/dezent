@@ -38,7 +38,9 @@ artifacts: {}
 memory: {profile: {every: 3}}
 notes: {}
 todos: {}
-folder: {}
+folder:                                   # what agents may save as text: code is saved and downloaded, never run here
+  texts: [.md, .txt, .html, .css, .js, .ts, .tsx, .jsx, .py, .go, .rs, .sql, .sh, .tf, .yaml, .yml, .json, .toml, .xml,
+          .svg, .srt, .vtt]
 binders: {}
 skills: {}
 shares: {days: 14}

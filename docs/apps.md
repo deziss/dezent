@@ -39,9 +39,44 @@ its address, and paste its key as the **Key**. All of them only read until you a
 - **Tools to accept:** on the app's page, **Choose the … tools said to only read** ticks them in one go. Look at them before
   you accept: the app itself says which tools only read.
 
+## Connect GitHub
+
+1. On GitHub, make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Choose
+   the repositories and give read permissions only.
+2. In Dezent, choose **GitHub** and paste the token as the **Key**. The address is
+   `https://api.githubcopilot.com/mcp/readonly`, which offers only tools that read.
+3. To let agents write as well, give the token write permissions and use `https://api.githubcopilot.com/mcp/`.
+
+## Connect Grafana
+
+1. In Grafana, make a service account with the role Viewer, and a token for it.
+2. Run [mcp-grafana](https://github.com/grafana/mcp-grafana) with `-t streamable-http --disable-write`, which leaves out
+   the tools that write. Give it `GRAFANA_URL`, that token as `GRAFANA_SERVICE_ACCOUNT_TOKEN`, and a long random
+   `MCP_GRAFANA_SERVER_TOKEN`.
+3. It listens on `localhost:8000`. For Dezent to reach it, set `--address`, and name the host and port that Dezent calls
+   in `--allowed-hosts`.
+4. In Dezent, choose **Grafana**, give its address, and paste `MCP_GRAFANA_SERVER_TOKEN` as the **Key**.
+
+## Connect Argo CD
+
+1. In Argo CD, make an API token for an account that may only read.
+2. Run [mcp-for-argocd](https://github.com/argoproj-labs/mcp-for-argocd) with `http`. Give it `ARGOCD_BASE_URL`, that
+   token as `ARGOCD_API_TOKEN`, a long random `MCP_AUTH_TOKEN`, and `MCP_READ_ONLY=true`, which leaves out the tools
+   that create, change, delete or sync.
+3. It listens on `127.0.0.1:3000`. For Dezent to reach it, set `MCP_BIND_ADDRESS`, such as to `0.0.0.0`.
+4. In Dezent, choose **Argo CD**, give its address with `/mcp`, and paste `MCP_AUTH_TOKEN` as the **Key**.
+
+## Connect Hugging Face
+
+1. On Hugging Face, make a [token](https://huggingface.co/settings/tokens) with the role **read**. With it, the server
+   gets no tools that create repositories or run Jobs.
+2. In Dezent, choose **Hugging Face** and paste the token as the **Key**. The address is `https://huggingface.co/mcp`.
+3. Which tools and Spaces it offers is set in your [MCP settings](https://huggingface.co/settings/mcp). A Space is
+   somebody's own app, so look at its tools before you accept them.
+
 ## Ready-made agents
 
-Under **Agents → New agent** there are three teams for these apps. Each makes a lead, one reader for each app that is
+Under **Agents → New agent** there are three teams for these apps, beside the [agents for roles](agents.md). Each makes a lead, one reader for each app that is
 connected and has accepted tools, and a small suite of tests.
 
 | Agent | Apps |

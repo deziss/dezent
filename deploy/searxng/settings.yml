@@ -1,0 +1,12 @@
+# SearXNG for Dezent's web_search. Only Dezent reaches it, on the compose network, so it has no port of its own.
+# The image reads this file in place of its default one; `use_default_settings` keeps the rest of the defaults.
+use_default_settings: true
+server:
+  # Dezent asks for a few searches at a time, and the limiter would refuse them as a bot.
+  limiter: false
+  image_proxy: false
+search:
+  # Dezent reads answers as JSON; the page form stays for looking at the service in a browser.
+  formats:
+    - html
+    - json
