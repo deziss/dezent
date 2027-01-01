@@ -116,9 +116,17 @@ class Library:
     # --- saving ------------------------------------------------------------------------------------------------------
 
     async def save(
-        self, owner: UUID, name: str, chunks: AsyncIterator[bytes], declared: int | None
+        self,
+        owner: UUID,
+        name: str,
+        chunks: AsyncIterator[bytes],
+        declared: int | None,
+        *,
+        source: str = "upload",
+        source_address: str | None = None,
     ) -> tuple[DictRow, bool]:
-        """The item for a file sent by a person, and whether it is new. A file they already have is not kept twice."""
+        """The item for a file sent by a person, and whether it is new. A file they already have is not kept twice.
+        `source` and `source_address` say where it came from (a computer's folder, see sources.py)."""
         used = await self.store.used(owner)
         if declared is not None and (declared > media.VIDEO_BYTES or used + declared > self.quota):
             raise _too_big(declared, used, self.quota)
@@ -178,6 +186,8 @@ class Library:
                 "height": height,
                 "seconds": seconds,
                 "path": rel,
+                "source": source,
+                "source_address": source_address,
                 "read_with": _json(self.eyes.read_with()),
             },
         )
