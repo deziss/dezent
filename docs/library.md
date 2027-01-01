@@ -4,8 +4,9 @@ Each person can keep screenshots and saved videos in a library. Dezent reads wha
 sound, into the database, and people and agents search it: by words always, and by meaning when an embedding model is
 set.
 
-> **Not tried on a real model yet.** Tested against stand-in model servers and media made by ffmpeg only. Start with a
-> few short files and compare what the model reads with what is in them.
+> **What was tried.** Real models read pictures and a short video made for the test, with English speech and with English
+> and Hindi text on screen. Hindi speech was not tried. A model can misread: for a price or a date that matters, open the
+> item and look.
 
 ## Turn it on
 
