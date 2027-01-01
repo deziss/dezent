@@ -125,16 +125,9 @@ export function useMediaItem(id: string) {
   });
 }
 
-/** Estimate of the model requests for pictures and videos: one call for the pictures, one for each video (the server counts each video on its own), eight at a time. */
-export async function estimateRequests(pictures: number, lengths: number[]): Promise<number> {
-  const ask = (body: { pictures: number; video_seconds: number }) => call<{ requests: number }>('/library/estimate', { json: body });
-  let total = pictures ? (await ask({ pictures, video_seconds: 0 })).requests : 0;
-  for (let at = 0; at < lengths.length; at += 8) {
-    const part = await Promise.all(lengths.slice(at, at + 8).map(video_seconds => ask({ pictures: 0, video_seconds })));
-    total += part.reduce((sum, c) => sum + c.requests, 0);
-  }
-  return total;
-}
+/** The most model requests that reading these pictures, and videos of these lengths, can take. */
+export const estimateRequests = async (pictures: number, lengths: number[]) =>
+  (await call<{ requests: number }>('/library/estimate', { json: { pictures, videos: lengths } })).requests;
 
 export const readAgain = (id: string) => call<{ again: boolean }>(`/library/items/${encodeURIComponent(id)}/again`, { method: 'POST' });
 export const removeItem = (id: string) => call<void>(`/library/items/${encodeURIComponent(id)}`, { method: 'DELETE' });

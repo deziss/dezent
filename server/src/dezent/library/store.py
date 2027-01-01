@@ -227,10 +227,18 @@ class Store:
         return [str(r["path"]) for r in rows]
 
     async def search_words(
-        self, owner: UUID, query: str, *, kind: str | None, tag: str | None, limit: int, any_word: bool = False
+        self,
+        owner: UUID,
+        query: str,
+        *,
+        kind: str | None,
+        status: str | None,
+        tag: str | None,
+        limit: int,
+        any_word: bool = False,
     ) -> list[DictRow]:
         """Pieces with all words of the question, or with any of them."""
-        where, values = _filters(owner, kind, None, tag, alias="i")
+        where, values = _filters(owner, kind, status, tag, alias="i")
         asked = (
             "replace(plainto_tsquery('simple', %s)::text, '&', '|')::tsquery"
             if any_word
@@ -244,8 +252,8 @@ class Store:
             [query, *values, query, limit],
         )
 
-    async def vectors(self, owner: UUID, *, kind: str | None, tag: str | None) -> list[DictRow]:
-        where, values = _filters(owner, kind, None, tag, alias="i")
+    async def vectors(self, owner: UUID, *, kind: str | None, status: str | None, tag: str | None) -> list[DictRow]:
+        where, values = _filters(owner, kind, status, tag, alias="i")
         return await self.db.rows(
             "SELECT p.item, p.step, p.n, p.at_seconds, p.what, p.text, p.vector "
             "FROM dezent.library_pieces p JOIN dezent.library_items i ON i.id = p.item "

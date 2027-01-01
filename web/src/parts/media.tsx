@@ -116,7 +116,6 @@ export function Media() {
   const first = list.data?.pages[0];
   const filtered = query.q || query.kind !== 'all' || query.status !== 'all' || query.tag;
   const tags = [...new Set(items.flatMap(i => i.tags))].sort();
-  const shown = query.q && query.status !== 'all' ? items.filter(i => i.status === query.status) : items;
 
   return (
     <Page
@@ -149,7 +148,7 @@ export function Media() {
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Your pictures and videos">
-            {shown.map(item => <Tile key={item.id} item={item} q={query.q} retry={() => void act(() => call(`/library/items/${item.id}/again`, { method: 'POST' }), 'It is read again.')} />)}
+            {items.map(item => <Tile key={item.id} item={item} q={query.q} retry={() => void act(() => call(`/library/items/${item.id}/again`, { method: 'POST' }), 'It is read again.')} />)}
           </ul>
           {list.hasNextPage && (
             <div className="flex justify-center">

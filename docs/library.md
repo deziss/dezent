@@ -81,7 +81,7 @@ The `score` of a piece is 0 to 1 and relative: a word match scores from 0.5 up; 
 | `POST /items/{id}/again`, `DELETE /items/{id}` | read again; remove |
 | `DELETE /items` with `{"confirm": "delete all"}` | remove the whole library |
 | `GET /export?format=json\|csv` | the library; CSV cells that start with a formula are made text |
-| `POST /estimate` `{pictures, video_seconds}` | `{requests}`, the worst case for the model calls |
+| `POST /estimate` `{pictures, videos: [seconds, …]}` | `{requests}`, the worst case for the model calls |
 
 Everything is for the person who is signed in. Another person's id answers exactly like an unknown one (404).
 `most_bytes` is the quota in bytes.

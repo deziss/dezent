@@ -15,13 +15,14 @@ import math
 import os
 import re
 import shutil
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 from keystone.agents import Keystone
+from keystone.core.errors import KeystoneError
 from keystone.models import ConfiguredModels
 from keystone.server.errors import Refused
 from psycopg.rows import DictRow
@@ -77,6 +78,7 @@ class Library:
         self.quota = int(settings.library_quota_gb * 1024**3)
         self.eyes = Eyes(cast(ConfiguredModels, keystone.models), settings, transport)
         self._wake = asyncio.Event()
+        self._thumbs = asyncio.Semaphore(2)
         self._workers: list[asyncio.Task[None]] = []
 
     # --- the queue ---------------------------------------------------------------------------------------------------
@@ -206,7 +208,7 @@ class Library:
         except MediaError as exc:
             await self.store.fail(item, exc.message)
         except Exception as exc:  # a step that may pass on another try
-            problem = f"{type(exc).__name__}: {exc}"[:400]
+            problem = _why(exc)[:400]
             if row["attempts"] < MAX_ATTEMPTS:
                 log.warning("reading %s failed, tried again: %s", item, problem)
                 await self.store.retry_later(item, problem, RETRY_S * row["attempts"])
@@ -435,7 +437,9 @@ class Library:
     ) -> dict[str, Any]:
         offset = int(cursor) if cursor and cursor.isdigit() else 0
         if q and q.strip():
-            found, more = await self.search(owner, q.strip(), kind=kind, tag=tag, offset=offset, limit=limit)
+            found, more = await self.search(
+                owner, q.strip(), kind=kind, status=status, tag=tag, offset=offset, limit=limit
+            )
             items = [self.shown(row, hits) for row, hits in found]
         else:
             rows = await self.store.items(owner, kind=kind, status=status, tag=tag, offset=offset, limit=limit + 1)
@@ -456,18 +460,26 @@ class Library:
         }
 
     async def search(
-        self, owner: UUID, q: str, *, kind: str | None, tag: str | None, offset: int = 0, limit: int = 20
+        self,
+        owner: UUID,
+        q: str,
+        *,
+        kind: str | None,
+        status: str | None = None,
+        tag: str | None,
+        offset: int = 0,
+        limit: int = 20,
     ) -> tuple[list[tuple[DictRow, list[dict[str, Any]]]], bool]:
         """Items that match the question, best first, each with its best pieces. Words always count; meaning counts
         where an embedding model is set (cosine similarity, at least MATCH_FLOOR)."""
         scores: dict[tuple[str, str, int], tuple[float, DictRow]] = {}
-        for r in await self.store.search_words(owner, q, kind=kind, tag=tag, limit=400):
+        for r in await self.store.search_words(owner, q, kind=kind, status=status, tag=tag, limit=400):
             rank = float(r["rank"])
             scores[(str(r["item"]), r["step"], int(r["n"]))] = (0.5 + 0.5 * rank / (1 + rank), r)
         if self.eyes.embedding_id is not None:
             try:
                 query = (await self.eyes.embed([q]))[0]
-                rows = await self.store.vectors(owner, kind=kind, tag=tag)
+                rows = await self.store.vectors(owner, kind=kind, status=status, tag=tag)
                 if rows:
                     sims = await asyncio.to_thread(nearness, [r["vector"] for r in rows], query)
                     for i in sorted(range(len(rows)), key=lambda k: -sims[k])[:400]:
@@ -480,7 +492,9 @@ class Library:
             except Exception as exc:
                 log.warning("search by meaning was not used: %s", exc)
         if not scores:  # a whole question rarely has all its words in one place
-            for r in await self.store.search_words(owner, q, kind=kind, tag=tag, limit=400, any_word=True):
+            for r in await self.store.search_words(
+                owner, q, kind=kind, status=status, tag=tag, limit=400, any_word=True
+            ):
                 scores[(str(r["item"]), r["step"], int(r["n"]))] = (float(r["rank"]), r)
         by_item: dict[str, list[tuple[float, DictRow]]] = {}
         for (item, _, _), (score, r) in scores.items():
@@ -522,7 +536,8 @@ class Library:
             out.parent.mkdir(parents=True, exist_ok=True)
             at = 0.0 if row["kind"] == "picture" else min(1.0, (row["seconds"] or 0.0) / 2)
             try:
-                await media.frame(self.folder / row["path"], at, out, side=320)
+                async with self._thumbs:
+                    await media.frame(self.folder / row["path"], at, out, side=320)
             except MediaError:
                 return None
         return out
@@ -554,14 +569,22 @@ class Library:
         if item is not None:
             (self.folder / str(owner) / "thumbs" / f"{item}.jpg").unlink(missing_ok=True)
 
-    def estimate(self, pictures: int, video_seconds: float) -> int:
-        """Model requests for pictures (one each) and videos: their frames a few at a time, the speech in pieces of 30
-        seconds, and the last request that makes the whole. Worst case for a video: the most frames it can have."""
+    def estimate(self, pictures: int, videos: Sequence[float]) -> int:
+        """Model requests for pictures (one each) and videos of these lengths: their frames a few at a time, the speech
+        in pieces of 30 seconds, and the last request that makes the whole. The worst case: the most frames each can
+        have."""
         total = pictures
-        if video_seconds > 0:
-            frames = min(media.FRAMES, math.ceil(video_seconds / media.EVERY_S))
-            total += math.ceil(frames / BATCH) + math.ceil(video_seconds / 30) + 1
+        for seconds in videos:
+            frames = min(media.FRAMES, max(1, math.ceil(seconds / media.EVERY_S)))
+            total += math.ceil(frames / BATCH) + math.ceil(seconds / 30) + 1
         return total
+
+
+def _why(exc: Exception) -> str:
+    """What went wrong, for the person: an engine's error in its own words, any other by its kind."""
+    if isinstance(exc, KeystoneError):
+        return f"{exc.message}: {exc.fix}" if exc.fix else exc.message
+    return f"{type(exc).__name__}: {exc}"
 
 
 def _too_big(size: int, used: int, quota: int, limit: int | None = None) -> Refused:

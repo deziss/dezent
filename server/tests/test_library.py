@@ -458,6 +458,8 @@ async def test_search_finds_words_and_meaning_and_the_tools_cite_addresses(
         await until_read(client, item["id"])
         by_words = (await client.get(f"{API}/items", params={"q": "price"})).json()
         assert by_words["items"][0]["id"] == item["id"]
+        failed = (await client.get(f"{API}/items", params={"q": "price", "status": "failed"})).json()
+        assert failed["items"] == []
         hit = by_words["items"][0]["found"][0]
         assert {"text", "at_seconds", "what", "score"} <= set(hit)
         by_meaning = (await client.get(f"{API}/items", params={"q": "cost"})).json()
@@ -515,8 +517,8 @@ async def test_export_estimate_and_wiping_the_library(
         assert len(rows) == 2
         exported = (await client.get(f"{API}/export")).json()["items"]
         assert exported[0]["details"]["title"] == "Stand-in title"
-        estimate = await client.post(f"{API}/estimate", json={"pictures": 2, "video_seconds": 12})
-        assert estimate.json() == {"requests": 2 + 1 + 1 + 1}
+        estimate = await client.post(f"{API}/estimate", json={"pictures": 2, "videos": [12, 8]})
+        assert estimate.json() == {"requests": 2 + (1 + 1 + 1) * 2}
         refused = await client.request("DELETE", f"{API}/items", json={"confirm": "yes"})
         assert refused.status_code == 422
         wiped = await client.request("DELETE", f"{API}/items", json={"confirm": "delete all"})

@@ -42,7 +42,8 @@ class Wipe(BaseModel):
 class Estimate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pictures: int = Field(default=0, ge=0, le=100_000)
-    video_seconds: float = Field(default=0.0, ge=0, le=100 * media.SECONDS)
+    videos: list[Annotated[float, Field(ge=0, le=media.SECONDS)]] = Field(default_factory=list, max_length=5000)
+    """The length of each video, in seconds."""
 
 
 def _missing() -> Refused:
@@ -84,7 +85,7 @@ def library_routes(api: FastAPI, library: Library) -> None:
 
     @api.post("/library/estimate")
     async def estimate(body: Estimate, _: Me) -> dict[str, int]:
-        return {"requests": library.estimate(body.pictures, body.video_seconds)}
+        return {"requests": library.estimate(body.pictures, body.videos)}
 
     @api.get("/library/export")
     async def export(me: Me, format: Literal["json", "csv"] = "json") -> Response:
