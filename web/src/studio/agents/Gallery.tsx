@@ -82,7 +82,7 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
         });
       } else if (there < 0) tests = false;
       // a template skill is added switched off: the person fills it in, then switches it on
-      setResult({ kind: 'made', tests, notAdded, switchedOff: fit.template.filter(n => skills.includes(n)) });
+      setResult({ kind: 'made', tests, notAdded, switchedOff: [...fit.template.filter(n => skills.includes(n)), ...fit.off] });
       void lists.invalidateQueries();
     } catch (e) {
       if (conflicted(e)) setResult({ kind: 'failed', why: 'Somebody made an agent with this name meanwhile. It is shown as there now.' });
@@ -122,7 +122,7 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
           <span className="text-[12.5px] text-pretty text-quiet" role="status">
             Made.{result.tests ? ' Its tests are under Tests.' : ' Its tests are not added yet.'}
             {result.notAdded.length > 0 && ` Not added: ${result.notAdded.join(', ')}; the skills page is not available.`}
-            {result.switchedOff.length > 0 && ` ${result.switchedOff.join(', ')} is added switched off: fill it in under Skills, then switch it on.`}
+            {result.switchedOff.length > 0 && ` ${result.switchedOff.join(', ')} is switched off: see that it is filled in under Skills, then switch it on.`}
           </span>
         )}
         {result?.kind === 'failed' && <span className="text-[12.5px] text-pretty text-bad" role="alert">{result.why}</span>}

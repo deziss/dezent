@@ -13,9 +13,9 @@ import { useWho } from '@/studio/agents/who';
 import { Area, Button, Empty, Field, Icon, Lines, OnOff, Page, Sure } from '@/ui';
 import { Group, Set } from './settings';
 
-/** Where the person's skill came from, in a word or a link. */
-function Source({ source }: { source: string | null }) {
-  return source ? <a href={source} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">From GitHub</a> : <span>Written here</span>;
+/** Where a team skill came from, in a word or a link. `ready`: it stands as the ready-made one is. */
+function Source({ source, ready }: { source: string | null; ready: boolean }) {
+  return source ? <a href={source} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">From GitHub</a> : <span>{ready ? 'Ready-made' : 'Written here'}</span>;
 }
 
 /** Reads skills in: pasted text, one or more .md files, or an address. Nothing is added until the person says so. */
@@ -24,28 +24,30 @@ function Import({ add, addLabel, note }: { add: (read: Reading) => Promise<boole
   const [address, setAddress] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
-  const [found, setFound] = useState<Reading[] | null>(null);
+  const [found, setFound] = useState<(Reading & { from?: string })[] | null>(null);
   const [broken, setBroken] = useState<string[]>([]);
   const read = async (e: FormEvent) => {
     e.preventDefault();
     if (!pasted.trim() && !files.length && !address.trim()) return toast.error('Paste text, pick .md files, or give a GitHub address.');
     setBusy(true);
+    setFound(null);   // what was read before does not stand under what is read now
+    setBroken([]);
     try {
       if (address.trim()) {
-        setBroken([]);
         setFound(await readSkills({ address: address.trim() }));
         return;
       }
       const texts: string[] = [];
+      const from: string[] = [];
       const problems: string[] = [];
-      if (pasted.trim()) texts.push(pasted);
+      if (pasted.trim()) { texts.push(pasted); from.push('Pasted text'); }
       for (const file of files) {
         const got = await textOf(file);
-        if (got.text !== undefined) texts.push(got.text);
+        if (got.text !== undefined) { texts.push(got.text); from.push(file.name); }
         else if (got.problem) problems.push(got.problem);
       }
       setBroken(problems);
-      setFound(texts.length ? await readSkills({ texts }) : []);
+      setFound(texts.length ? (await readSkills({ texts })).map((r, i) => ({ ...r, from: from[i] })) : []);
     } catch (err) {
       toast.error(why(err));
     } finally {
@@ -73,12 +75,12 @@ function Import({ add, addLabel, note }: { add: (read: Reading) => Promise<boole
 }
 
 /** One read skill, in full, with what was left out and whether it can be added. */
-function Found({ read, add, addLabel }: { read: Reading; add: (r: Reading) => Promise<boolean>; addLabel: string }) {
+function Found({ read, add, addLabel }: { read: Reading & { from?: string }; add: (r: Reading) => Promise<boolean>; addLabel: string }) {
   const [gone, setGone] = useState(false);
   const refers = mentioned(read.text, read.left_out);
   return (
-    <article className="grid gap-2 rounded-lg border p-3.5" aria-label={`Read: ${read.name || 'no name'}`}>
-      <p className="font-medium">{read.name || 'No name'}{read.renamed_from && <span className="font-normal text-quiet"> (was “{read.renamed_from}”)</span>}</p>
+    <article className="grid gap-2 rounded-lg border p-3.5" aria-label={`Read: ${read.name || read.from || 'no name'}`}>
+      <p className="font-medium">{read.name || read.from || 'No name'}{read.name && read.from && <span className="font-normal text-quiet"> from {read.from}</span>}{read.renamed_from && <span className="font-normal text-quiet"> (was “{read.renamed_from}”)</span>}</p>
       <p className="text-[13px] text-pretty text-quiet">{read.when}</p>
       {read.source && <p className="text-[12.5px]"><a href={read.source} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">{read.source}</a></p>}
       <pre className="max-h-80 overflow-auto rounded-md bg-soft p-3 text-[12.5px] whitespace-pre-wrap">{read.text}</pre>
@@ -151,7 +153,7 @@ export function TeamSkills() {
             ) : (
               <Set key={s.name} name={s.name} say={s.when}>
                 <span className="flex flex-wrap items-center gap-3 text-[12.5px] text-quiet">
-                  <span>{s.on ? 'On' : 'Off'} · <Source source={s.source} /> · changed {new Date(s.changed_at).toLocaleDateString()}{s.changed_by && ` by ${who(s.changed_by)}`}</span>
+                  <span>{s.on ? 'On' : 'Off'} · <Source source={s.source} ready={starters.data?.some(x => x.name === s.name && x.text === s.text) ?? false} /> · changed {new Date(s.changed_at).toLocaleDateString()}{s.changed_by && ` by ${who(s.changed_by)}`}</span>
                   {builder && (
                     <span className="flex items-center gap-1">
                       <Icon name={`Change ${s.name}`} onClick={() => setEditing(s.name)}><PencilIcon /></Icon>

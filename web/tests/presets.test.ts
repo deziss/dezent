@@ -178,14 +178,27 @@ test('the starter teams of the ready-made list still name apps the presets know'
   for (const s of STARTERS) for (const { app } of s.sources) expect(USUAL_APPS).toContain(app);
 });
 
-test('a preset answers in plain text, without the fixed fields the checks cut up; only the analyst keeps the figure check', () => {
+test('a preset answers in plain text; the analyst keeps the figure check, and makers of code and media have none', () => {
   for (const p of ALL) {
     const doc = presetDoc(p, { app: null, scopes: [], tools: [], skills: [] });
-    expect(doc.report, p.name).toEqual(p.figures ? { schema: 'text' } : { schema: 'text', checks: { figures: 'log', references: 'log' } });
+    expect(doc.report, p.name).toEqual(p.figures === 'strict' ? { schema: 'text' } : { schema: 'text', checks: { figures: p.figures ?? 'log', references: 'log' } });
     expect(doc.handoff, p.name).toBe(false);
     expect(doc.limits, p.name).toEqual({ tool_calls: 20 });
   }
-  expect(ALL.filter(p => p.figures).map(p => p.name)).toEqual(['data_analyst']);
+  expect(ALL.filter(p => p.figures === 'strict').map(p => p.name)).toEqual(['data_analyst']);
+  expect(ALL.filter(p => p.group === 'creative').every(p => p.figures === 'off')).toBe(true);
+});
+
+test('no test of a preset passes an answer with a hole in it', () => {
+  for (const p of ALL) for (const c of presetSuite(p).cases) expect(c.expect.excludes, `${p.name}/${c.id}`).toContain('[unresolved');
+});
+
+test('a skill the team has switched off is said, also for the second agent that names it', () => {
+  const p = ALL.find(x => x.name === 'sales')!;
+  const has = { ...parts(), skills: [{ name: 'our-product', description: '', source: 'shared', on: false }] } as unknown as Parts;
+  const fit = fitOf(p, has, listed(), []);
+  expect([fit.have, fit.off, fit.toAdd]).toEqual([['our-product'], ['our-product'], []]);
+  expect(getsOf(p, fit)).toContain('Switched off: our-product. Switch it on under Skills.');
 });
 
 test('the app keeps the scopes it is read with, as the project files give them', () => {

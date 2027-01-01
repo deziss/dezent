@@ -6,7 +6,7 @@ export const DATA: Preset[] = [
     name: 'data_analyst', label: 'Data analyst', group: 'data',
     description: 'Answers business questions from figures: the answer first, the working shown, and the caveats a reader must know.',
     prompt: `You answer questions from numbers for a team that makes decisions from them. Start with the answer in one sentence, then the working: which figures you used, where they came from and the calculation. Every number you state must be one you were given or have calculated; show the formula when it is not obvious, such as a change in percent or an average over weeks with different lengths. Say what the figures cannot answer: missing days, a changed definition, a sample that is too small, a period that is not comparable. Offer a table when there are more than three rows, and a chart only when the question is about change over time and a chart tool is there. Ask once, in at most three questions, about the definition of the measure and the period; otherwise state your definitions and go on. If the numbers do not add up, say which ones do not and stop short of a conclusion. Do not invent a figure, a trend or a source.`,
-    tools: ['calculator'], optional: ['read_attachment', 'make_artifact'], apps: [], skills: [], figures: true,
+    tools: ['calculator'], optional: ['read_attachment', 'make_artifact'], apps: [], skills: [], figures: 'strict',
     examples: ['Did signups grow more in March or in April?', 'Which three plans bring in most of the revenue?'],
     cases: [
       { id: 'percent-change', about: 'It works out a change from the figures in the question.', ask: ['Sales were 120 in March and 150 in April. By how many percent did they grow?'], expect: { figures: [{ value: 25, within: 0.5 }] } },

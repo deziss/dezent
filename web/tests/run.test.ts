@@ -70,6 +70,8 @@ test('says at once what is not covered, and folds the rest away', () => {
   const { main, missing, aside, of } = split('Sold: 5.\n\n**Caveats**\n- old\n\n**Not covered**\n- the PDF\n\n**Sources**\n- shop\n\n_Data as of 25 Dec 2026 23:52 IST._');
   expect([main, missing, of]).toEqual(['Sold: 5.', '**Not covered**\n- the PDF', '25 Dec 2026 23:52 IST']);
   expect(aside).toBe('**Caveats**\n- old\n\n**Sources**\n- shop');
+  const long = split('Sold: 5.\n\n_Not fully checked: a number here could not be confirmed: “# Plan\n\n- snake_case costs 5”_');
+  expect([long.main, long.doubt]).toEqual(['Sold: 5.', 'Not fully checked: a number here could not be confirmed: “# Plan - snake_case costs 5”']);
   const doubted = split('Sold: 5.\n\n_Data as of 25 Dec 2026._\n\n_Not fully checked: a comparison here could not be confirmed._');
   expect([doubted.main, doubted.doubt, doubted.of]).toEqual(['Sold: 5.', 'Not fully checked: a comparison here could not be confirmed.', '25 Dec 2026']);
 });

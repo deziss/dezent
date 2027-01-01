@@ -2,11 +2,11 @@
 const ASIDE = /^\*\*(Caveats|Scope|Not covered|Sources)\*\*\s*$/m;
 const OF = /^_Data as of ([^_\n]+?)\.?_\s*$/m;
 const LEFT_OUT = /^- \d+ statements? (?:is|are) left out/;
-const DOUBT = /^_(Not fully checked: .+)_\s*$/m;
+const DOUBT = /^_(Not fully checked: [\s\S]+?)_[ \t]*$/m;   // over several lines in answers from before 0.4.0
 
 export function split(text: string) {
   const of = OF.exec(text)?.[1];
-  const doubt = DOUBT.exec(text)?.[1] ?? '';   // that there is one is said at once, what it is with the rest
+  const doubt = DOUBT.exec(text)?.[1]!.replace(/\s+/g, ' ') ?? '';   // that there is one is said at once, what it is with the rest
   const all = text.replace(OF, '').replace(DOUBT, '').trim();
   const at = all.search(ASIDE);
   if (at < 0) return { main: all, aside: '', missing: '', doubt, of };

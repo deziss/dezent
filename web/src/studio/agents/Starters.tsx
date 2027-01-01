@@ -14,8 +14,8 @@ export function Starters({ listed }: { listed: Listed }) {
   const { data: parts, error } = useAgentParts();
   if (!parts) return <p className="text-[12.5px] text-quiet">{error ? `The ready-made agents can't be shown: ${why(error)}` : 'Looking at your apps for ready-made agents…'}</p>;
   return (
-    <section aria-label="Ready-made" className="grid gap-1">
-      <h2 className="font-medium">Or take a ready-made one</h2>
+    <section aria-label="Teams for your apps" className="grid gap-1">
+      <h2 className="font-medium">Or take a team for your apps</h2>
       <p className="max-w-[62ch] text-[12.5px] text-pretty text-quiet">
         Each leads a small team: one reader for each app you connected. It comes with a few tests, and you can change all of it afterwards.
       </p>

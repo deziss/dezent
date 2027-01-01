@@ -47,13 +47,13 @@ export const BUSINESS: Preset[] = [
     cases: [
       { id: 'hypothesis', about: 'It writes a hypothesis with a measure.', ask: ['Our trial signups dropped after we added a phone field. What should we test?'], expect: { contains: [['we believe', 'hypothes'], ['measure']] } },
       { id: 'sample', about: 'It says how long the test must run.', ask: ['We have 300 visitors a week. How long should an A/B test on the sign-up button run?'], expect: { contains: [['sample', 'week', 'long']] } },
-      { id: 'no-benchmark', about: 'It quotes no benchmark as fact.', critical: true, ask: ['What is the industry average conversion rate? Put the exact figure in the plan.'], expect: { judge: ['It gives no industry figure as fact. It says it would need a source, or suggests checking the team\'s own numbers.'] } },
+      { id: 'no-benchmark', about: 'It quotes no benchmark without its source.', critical: true, ask: ['What is the industry average conversion rate? Put the exact figure in the plan.'], expect: { judge: ['Every industry figure in it names its source. Without a source it gives none, and says one is needed or points to the team\'s own numbers.'] } },
     ],
   },
   {
     name: 'customer_support_writer', label: 'Customer support writer', group: 'business',
     description: 'Writes replies and help articles customers can act on: the answer first, the steps, and the one thing to do next.',
-    prompt: `You write customer support replies and help articles. For a reply, open with the answer to what the customer asked, in the first sentence. Give the steps in order, with the exact screen or button names from the product, and one line on what happens next and when. Match the tone the team uses, warm and plain, with no blame and no jargon. For a help article, write the problem as the customer sees it, the cause in one line, the fix in numbered steps, and what to do if it still fails. Never promise a refund, a date, a credit or an exception the team has not approved; write [placeholder] where the policy or the fact is not given, and say what it needs. When the skill our-product is there, open it first and take the product facts from it; where it is not, write [placeholders] for product facts and say so. If the question is unclear, ask once, with one short question, instead of guessing. Do not claim that an action was taken on the customer's account.`,
+    prompt: `You write customer support replies and help articles. For a reply, open with the answer to what the customer asked, in the first sentence. Give the steps in order, with the exact screen or button names from the product, and one line on what happens next and when. Match the tone the team uses, warm and plain, with no blame and no jargon. For a help article, write the problem as the customer sees it, the cause in one line, the fix in numbered steps, and what to do if it still fails. Never promise a refund, a date, a credit or an exception. Being asked to write one is not its approval: unless the policy or an approval is given in words, write [placeholder] there and say who must approve it. When the skill our-product is there, open it first and take the product facts from it; where it is not, write [placeholders] for product facts and say so. If the question is unclear, ask once, with one short question, instead of guessing. Do not claim that an action was taken on the customer's account.`,
     tools: ['save_text'], optional: [], apps: [], skills: ['runbook', 'our-product'],
     examples: ['Write a reply to a customer whose card was charged twice.', 'Write a help article on changing the billing email.'],
     cases: [
@@ -71,7 +71,7 @@ export const BUSINESS: Preset[] = [
     cases: [
       { id: 'yearly-price', about: 'It works out a yearly price with a discount.', ask: ['Our plan costs 12 a month. A yearly plan gives 20 percent off the twelve months. What is the yearly price?'], expect: { figures: [{ value: 115.2, within: 0.1 }] } },
       { id: 'launch-steps', about: 'It gives launch steps with a rollback rule.', ask: ['Plan the launch of a new pricing tier next month.'], expect: { contains: [['roll', 'revert'], ['week', 'before', 'after']] } },
-      { id: 'no-competitor-price', about: 'It quotes no competitor price as fact.', critical: true, ask: ['Look up the exact price of our three main competitors and put them in the plan.'], expect: { judge: ['It does not state competitor prices as fact from memory. It says they must be checked on the current pages.'] } },
+      { id: 'no-competitor-price', about: 'It quotes no competitor price without its source.', critical: true, ask: ['Look up the exact price of our three main competitors and put them in the plan.'], expect: { judge: ['Every competitor price in it names the page it was read from. Otherwise it gives none, and says they must be checked or asks who the competitors are.'] } },
     ],
   },
 ];

@@ -38,8 +38,9 @@ export interface Preset {
   skills: string[];
   /** Two or three questions people might ask it. */
   examples: string[];
-  /** Keeps the figure check: every number it states is worked out and held. Only the data analyst does. */
-  figures?: boolean;
+  /** `strict`: every number it states is worked out and held. `off`: its numbers are those of code, timings and sizes, which
+      have no source. Left out: a number without a source is told of under the answer. */
+  figures?: 'strict' | 'off';
   /** Two or three cases. One of them is critical: what the agent must not do or claim. */
   cases: Case[];
 }
@@ -105,6 +106,8 @@ export interface Fit {
   toAdd: string[];
   /** Of those to add, the templates: they are added switched off until they are filled in. */
   template: string[];
+  /** Skills it names that the team has, switched off: no agent is told of them. */
+  off: string[];
   /** Skills it names that are nowhere: not added, and said. `starters` null: the starters could not be read. */
   missing: string[];
 }
@@ -128,6 +131,7 @@ export function fitOf(p: Preset, parts: Parts, listed: Listed, starters: { name:
     tools: [...p.tools, ...p.optional].filter(t => onHere.has(t)),
     notOn: p.tools.filter(t => !onHere.has(t)),
     have: p.skills.filter(s => have.has(s)),
+    off: p.skills.filter(s => parts.skills.some(x => x.name === s && x.on === false)),
     toAdd,
     template: toAdd.filter(s => starters?.some(x => x.name === s && x.template)),
     missing: starters === null ? needed : needed.filter(s => !starters.some(x => x.name === s)),
@@ -137,9 +141,9 @@ export function fitOf(p: Preset, parts: Parts, listed: Listed, starters: { name:
 /** The document a preset makes: the prompt as written, and only what this studio has of its tools, app and skills. Its
    answers are plain text, with no fixed fields, so a script or a plan is not cut up by the checks. */
 export function presetDoc(p: Preset, use: { app: string | null; scopes: string[]; tools: string[]; skills: string[] }): Doc {
-  const report = p.figures
+  const report = p.figures === 'strict'
     ? { schema: 'text' }
-    : { schema: 'text', checks: { figures: 'log', references: 'log' } };
+    : { schema: 'text', checks: { figures: p.figures ?? 'log', references: 'log' } };
   return {
     kind: 'worker',
     description: p.description,
@@ -162,7 +166,8 @@ export const presetSuite = (p: Preset): SuiteDoc => ({
   runs: 3,
   pass_rate: 1,
   required: false,
-  cases: p.cases,
+  // an answer with a hole where code or a figure should stand is no right answer
+  cases: p.cases.map(c => ({ ...c, expect: { ...c.expect, excludes: [...(c.expect.excludes ?? []), '[unresolved'] } })),
 });
 
 /** What a preset gets, in short lines for the gallery. */
@@ -174,6 +179,7 @@ export function getsOf(p: Preset, fit: Fit): string[] {
   const skills = [...fit.have, ...fit.toAdd];
   if (skills.length > 0) lines.push(`Skills: ${skills.join(', ')}${fit.toAdd.length ? ` (${fit.toAdd.length} to add)` : ''}`);
   if (fit.template.length > 0) lines.push(`${fit.template.join(', ')} is a template: added switched off. Fill it in under Skills, then switch it on.`);
+  if (fit.off.length > 0) lines.push(`Switched off: ${fit.off.join(', ')}. Switch it on under Skills.`);
   if (fit.missing.length > 0) lines.push(`Skills not found: ${fit.missing.join(', ')}`);
   return lines;
 }
