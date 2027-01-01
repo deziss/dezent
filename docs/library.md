@@ -70,6 +70,30 @@ thousand items; it is not an index, and there is no pgvector (it is not in the d
 
 The `score` of a piece is 0 to 1 and relative: a word match scores from 0.5 up; a meaning match scores its similarity.
 
+## Folders on a computer
+
+A folder of pictures and videos on a person's computer can be taken into their library, without uploading each file.
+The computer runs `dezent-files` (docs/files.md) and its folder must have the switch on there: **pictures and videos**,
+off by default. Without the switch nothing is listed or sent.
+
+- **Adding.** In Media, under "From your computer", choose the Files app and a folder. Dezent first says how many
+  pictures and videos the folder has (videos count, and their model requests depend on their length), and takes
+  nothing until the person says yes. Only people who may connect apps (`server.mcp_editors`) can add a folder.
+- **Looking.** A source that is on is looked at every five minutes, and "Look now" asks sooner. Each look asks the
+  computer for what came since the source's last file, and takes the files one after another through the same checks
+  and quota as an upload. The position moves after each file, so a restart takes nothing twice. A file that is still
+  being written is left for the next look; a file that is refused (not a picture or video, too big) is counted, with
+  the last reason, and not asked for again.
+- **Whose.** A source belongs to the person who added it, and its items go to that person's library only. Removing a
+  source leaves its items in the library, with where they came from (`source` is `computer`).
+- **The address and the key** are the connected app's, as Dezent keeps them. They are not shown on the page and not
+  written to a log. Calls go to the computer's own address and do not follow redirects.
+- **Stops.** A computer that is off or not reachable is tried again later and says so quietly. A full library switches
+  the source off with the reason. A key the computer refuses, or a folder whose switch was turned off, is said in
+  the source's problem, and the source stays on until it is fixed.
+- **Not yet.** Files that are moved into a folder with an old modification time are not seen, since the computer lists
+  by modification time. A folder that is looked at for the first time is read from its start, which can take long.
+
 ## The API, under `/api/library`
 
 | | |
@@ -111,7 +135,7 @@ cites, and it opens the page in the app.
 - **Export and delete all** are on the page: JSON or CSV of the whole library, and delete everything after a question.
 - **Not set up** is said on the page: no hearing model (sound is not read) and no embedding model (search by words only).
 
-Not done on the page yet: a single item's export (the export is the whole library), the computer and browser sources,
+Not done on the page yet: a single item's export (the export is the whole library), browser sources,
 and a status filter while searching (the server ignores the state with a search; the page filters the loaded results).
 
 ## For agents
@@ -122,7 +146,7 @@ which is the source to cite. The preset "Library researcher" uses them.
 
 ## Limits and what is not done
 
-- Computer and browser sources are not here yet; items come from uploads only.
+- Browser sources are not here yet. Items come from uploads and from folders on a computer.
 - Frames are sampled at two per second, so a cut shorter than half a second can be missed.
 - Video over 30 minutes and pictures over 50 megapixels are refused, not cut.
 - Answers and readings come from the models; they can be wrong. Check the figures that matter against the file.
