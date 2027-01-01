@@ -30,7 +30,7 @@ from psycopg.types.json import Jsonb
 from dezent.database import Database
 from dezent.library import media
 from dezent.library.media import MediaError
-from dezent.library.reading import BATCH, MATCH_FLOOR, TRIES, Eyes, Reading, nearness, parse, vector_bytes
+from dezent.library.reading import BATCH, MATCH_FLOOR, TRIES, Eyes, Reading, nearness, parse, vector_bytes, whole
 from dezent.library.store import Store
 from dezent.settings import Settings
 
@@ -329,7 +329,7 @@ class Library:
         if len(readings) == 1 and batches == 1 and skipped == 0 and not spoken:
             final = readings[0]  # one reading is the whole: no request is spent on it again
         else:
-            final = await self._merge(str(row["owner"]), seen, spoken)
+            final = whole(await self._merge(str(row["owner"]), seen, spoken), await self.store.details(item))
         await self.store.add_pieces(item, "final", [(0, None, "summary", f"{final.title}\n{final.summary}".strip())])
         await self._embed_pending(item)
         problems = list(notes)
@@ -594,9 +594,12 @@ def _name(raw: str) -> str:
 
 
 def _rows_of(reading: Reading, first: float | None) -> list[tuple[int, float | None, str, str]]:
-    """The pieces of one reading: its summary lines as one piece, then each detail with its second."""
-    rows: list[tuple[int, float | None, str, str]] = [(0, first, "seen", "\n".join(reading.lines())[:4000])]
+    """The pieces of one reading: what it says as a whole, then each detail with its second. In a video the details
+    stand by themselves, each at its second; in a picture they are in the whole as well, to be found together."""
+    head = reading.lines() if first is None else [x for x in (reading.title, reading.summary) if x]
+    rows: list[tuple[int, float | None, str, str]] = [(0, first, "seen", "\n".join(head)[:4000])]
     for n, (text, at, kind) in enumerate(reading.details(), start=1):
+        at = first if at is None else at
         rows.append((n, at, "text", f"{kind}: {text}"[:600]))
     return rows
 

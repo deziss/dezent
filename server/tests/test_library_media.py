@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from dezent.library import media
-from dezent.library.reading import Reading, nearness, parse, vector_bytes
+from dezent.library.reading import Reading, nearness, parse, vector_bytes, whole
 from library_clips import ffmpeg, make_clips
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
@@ -115,6 +115,25 @@ def test_small_slips_of_a_model_do_not_cost_the_reading() -> None:
     assert [(p.name, p.price) for p in found.products] == [("Mug", "499")]
     assert found.steps[0].at_seconds == 12.5
     assert found.tags == ["food"]
+
+
+def test_the_whole_keeps_the_details_as_they_were_read_each_once_with_its_second() -> None:
+    final = parse(
+        '{"title": "Tools", "visible_text": [{"text": "made up"}], "steps": [{"text": "Say hello", "at_seconds": 9},'
+        ' {"text": "install  RESTIC", "at_seconds": 9}]}'
+    )
+    assert final is not None
+    kept = [
+        (4.0, "text: 1. restic"),
+        (4.0, "step: Install restic"),
+        (8.0, "text: 1. Restic"),
+        (8.0, "product: Mug (5 EUR)"),
+    ]
+    out = whole(final, kept)
+    assert out.title == "Tools"
+    assert [(t.text, t.at_seconds) for t in out.visible_text] == [("1. restic", 4.0)]
+    assert [(t.text, t.at_seconds) for t in out.steps] == [("Install restic", 4.0), ("Say hello", 9.0)]
+    assert [(p.name, p.price, p.at_seconds) for p in out.products] == [("Mug", "5 EUR", 8.0)]
 
 
 def test_nearness_passes_over_vectors_of_another_model() -> None:

@@ -65,7 +65,7 @@ Statuses: `waiting`, `reading`, `done`, `partly` (read, but some part or the sou
 
 With a query, words are matched with PostgreSQL's full-text search (no stemming, the `simple` dictionary). With an
 embedding model, each piece also gets a vector, and a question is matched by meaning too, at a cosine similarity of at
-least 0.3. Vectors are compared in the server with numpy, for the person's own pieces only. That is fine for a few
+least 0.5. Vectors are compared in the server with numpy, for the person's own pieces only. That is fine for a few
 thousand items; it is not an index, and there is no pgvector (it is not in the database image).
 
 The `score` of a piece is 0 to 1 and relative: a word match scores from 0.5 up; a meaning match scores its similarity.

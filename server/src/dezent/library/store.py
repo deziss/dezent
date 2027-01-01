@@ -87,13 +87,22 @@ class Store:
     async def reading_text(self, item: UUID) -> tuple[list[str], list[str]]:
         """What the readings and the speech of an item say, in order; the input of the whole."""
         rows = await self.db.rows(
-            "SELECT what, at_seconds, text FROM dezent.library_pieces WHERE item = %s AND what IN ('seen', 'spoken') "
-            "AND text <> '' ORDER BY at_seconds NULLS FIRST, step, n",
+            "SELECT what, at_seconds, text FROM dezent.library_pieces WHERE item = %s AND text <> '' "
+            "AND (what IN ('seen', 'spoken') OR (what = 'text' AND at_seconds IS NOT NULL)) "
+            "ORDER BY at_seconds NULLS FIRST, step, n",
             (item,),
         )
-        seen = [_timed(r) for r in rows if r["what"] == "seen"]
         spoken = [_timed(r) for r in rows if r["what"] == "spoken"]
-        return seen, spoken
+        return [_timed(r) for r in rows if r["what"] != "spoken"], spoken
+
+    async def details(self, item: UUID) -> list[tuple[float | None, str]]:
+        """Every detail read from the pictures or frames of an item, in the order of the item."""
+        rows = await self.db.rows(
+            "SELECT at_seconds, text FROM dezent.library_pieces WHERE item = %s AND what = 'text' "
+            "ORDER BY at_seconds NULLS FIRST, split_part(step, ':', 2)::int, n",
+            (item,),
+        )
+        return [(r["at_seconds"], r["text"]) for r in rows]
 
     async def steps_done(self, item: UUID) -> set[str]:
         rows = await self.db.rows("SELECT DISTINCT step FROM dezent.library_pieces WHERE item = %s", (item,))

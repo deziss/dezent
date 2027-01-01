@@ -187,7 +187,7 @@ async def library_app(
 ) -> AsyncIterator[tuple[FastAPI, httpx.AsyncClient]]:
     """Dezent with the library on, its models at the stand-in gateway, and a browser signed in as the admin."""
     studio = tmp_path / "studio"
-    shutil.copytree(STUDIO, studio)
+    shutil.copytree(STUDIO, studio, ignore=shutil.ignore_patterns("var"))
     models: dict[str, Any] = {
         "vision_model": "vision-test",
         "hearing_model": "hearing-test",
@@ -243,7 +243,7 @@ async def test_a_file_is_kept_once_and_a_picture_is_read(
         assert done["tags"] == ["test"]
         assert gateway.calls["look"] == 1
         assert gateway.calls["merge"] == 0
-        kept = list((tmp_path / "studio" / "var" / "library").rglob("*.jpg"))
+        kept = list((tmp_path / "studio" / "var" / "library").glob("*/*.jpg"))
         assert len(kept) == 1
         listed = (await client.get(f"{API}/items")).json()
         assert listed["counts"]["done"] == 1
