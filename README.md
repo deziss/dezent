@@ -13,6 +13,8 @@ they did and what it cost.
 | Apps | Connect your apps as tools, and choose which agent may use what ([more](docs/apps.md)) |
 | Runs | Every run with its steps, failures, tokens and cost |
 | Tests | Saved questions, run against a draft or an earlier version; if you want, one must pass them to be saved ([more](docs/tests.md)) |
+| Skills | Ways of working that agents follow: team and your own, ready-made ones, and import with a check first ([more](docs/skills.md)) |
+| Search | Optional web search for the assistant, with SearXNG you run yourself ([more](docs/search.md)) |
 
 It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Python library for teams of agents.
 
