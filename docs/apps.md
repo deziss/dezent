@@ -76,7 +76,7 @@ its address, and paste its key as the **Key**. All of them only read until you a
 
 ## Ready-made agents
 
-Under **Agents → New agent** there are three teams for these apps. Each makes a lead, one reader for each app that is
+Under **Agents → New agent** there are three teams for these apps, beside the [agents for roles](agents.md). Each makes a lead, one reader for each app that is
 connected and has accepted tools, and a small suite of tests.
 
 | Agent | Apps |

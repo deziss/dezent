@@ -3,13 +3,13 @@
 An agent studio for your own apps: build AI agents, connect them to the software you already run, and see what
 they did and what it cost.
 
-> **Status: early (0.3).** Made for a small team on one server. Settings and tables may still change between
+> **Status: early (0.4).** Made for a small team on one server. Settings and tables may still change between
 > versions: read the [release notes](https://github.com/deziss/dezent/releases) and back up before you update.
 
 | Part | What it does |
 |---|---|
 | Chat | Talk to your agents, with sources, files and approvals |
-| Agents | Build and change agents in the browser, with versions and rollback |
+| Agents | Build and change agents in the browser, with versions and rollback, or start from one of 31 ready-made roles ([more](docs/agents.md)) |
 | Apps | Connect your apps as tools, and choose which agent may use what ([more](docs/apps.md)) |
 | Runs | Every run with its steps, failures, tokens and cost |
 | Tests | Saved questions, run against a draft or an earlier version; if you want, one must pass them to be saved ([more](docs/tests.md)) |
