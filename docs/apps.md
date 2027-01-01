@@ -39,6 +39,24 @@ its address, and paste its key as the **Key**. All of them only read until you a
 - **Tools to accept:** on the app's page, **Choose the … tools said to only read** ticks them in one go. Look at them before
   you accept: the app itself says which tools only read.
 
+## Ready-made agents
+
+Under **Agents → New agent** there are three teams for these apps. Each makes a lead, one reader for each app that is
+connected and has accepted tools, and a small suite of tests.
+
+| Agent | Apps |
+|---|---|
+| Server watcher | rackmap, proc-sentry |
+| Backup checker | dbtool, bucketool, milbakman |
+| Job and migration watcher | tasch, movexa |
+
+One app of a team is enough to start. Connect another later, and **Add** puts its reader into the team; its tests are
+yours to add. Apps are found by name: `proc-sentry-node1` and `proc-sentry-node2` each get a reader. Accept only the tools
+that read if the team should only look.
+
+A broad question to a team takes 30 to 60 seconds, because each reader looks things up and the lead's answer is checked.
+Talk to a reader itself for a quick look at one app.
+
 ## Connect an app without MCP
 
 An HTTP API with an OpenAPI description can be served as MCP by the engine: `keystone mcp serve <folder>` reads the

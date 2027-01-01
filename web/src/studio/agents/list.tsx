@@ -8,6 +8,7 @@ import { cn, count, when } from '@/lib/format';
 import { Button, Empty, Field, Lines, Page, Row, Search } from '@/ui';
 import { Figure } from '@/ui/figure';
 import { Tag } from './parts';
+import { Starters } from './Starters';
 import { useWho } from './who';
 
 /** The words for each kind, as people read them. */
@@ -28,7 +29,12 @@ export function AgentList() {
       <p className="max-w-[62ch] text-pretty text-quiet">
         What each agent is and where it comes from. An agent from the project’s files is changed here as a new version; the files stay as they are.
       </p>
-      {adds && <New close={() => setAdds(false)} taken={agents.map(a => a.name)} />}
+      {adds && data && (
+        <div className="grid gap-5">
+          <New close={() => setAdds(false)} taken={agents.map(a => a.name)} />
+          <Starters listed={data} />
+        </div>
+      )}
       {error ? <Empty>{why(error)}</Empty> : !data ? <Lines /> : (
         <section aria-label="Agents" className="grid gap-3">
           {agents.length > 6 && <Search type="search" aria-label="Search agents" placeholder="Search by name, words or kind" value={words} onChange={e => setWords(e.target.value)} />}

@@ -31,6 +31,7 @@ export function AppPage({ name }: { name: string }) {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['app', name] });
     void qc.invalidateQueries({ queryKey: ['apps'] });
+    void qc.invalidateQueries({ queryKey: ['agent-parts'] });
   };
 
   /** Asks the server now. Nothing is changed by it. */
