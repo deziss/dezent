@@ -39,13 +39,16 @@ func TestCheckFolderRefusals(t *testing.T) {
 	if err := checkFolder(filepath.Join(base, "nope"), cfg, home); err == nil {
 		t.Error("a missing folder must be refused")
 	}
-	// a folder that already holds a trash folder is the helper's own
+	// a folder used before has a trash, and may be given again; the trash itself may not
 	withTrash := filepath.Join(home, "Old")
 	if err := os.MkdirAll(filepath.Join(withTrash, trashDir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkFolder(withTrash, cfg, home); err == nil {
-		t.Error("a folder with a trash folder must be refused")
+	if err := checkFolder(withTrash, cfg, home); err != nil {
+		t.Errorf("a folder that was used before must be allowed: %v", err)
+	}
+	if err := checkFolder(filepath.Join(withTrash, trashDir), cfg, home); err == nil {
+		t.Error("the trash itself must be refused")
 	}
 	// a link is not a folder to give
 	link := filepath.Join(home, "link")

@@ -73,9 +73,8 @@ before you allow it. Then choose "More info" and "Run anyway".
   `host.docker.internal`:
   - Docker Desktop (Windows, macOS): try `http://host.docker.internal:8769/mcp` first. If it does not connect, use the
     Linux way below. This has not been tried on Docker Desktop here.
-  - Linux: in `compose.yaml`, under the Dezent service, add `extra_hosts: ["host.docker.internal:host-gateway"]`. Then
-    listen on the Docker bridge address, usually `172.17.0.1:8769`, and give `host.docker.internal:8769` in
-    `allowed_hosts`.
+  - Linux: listen on the Docker bridge address, usually `172.17.0.1:8769`, and give `host.docker.internal:8769` in
+    `allowed_hosts`. Dezent's `compose.yaml` already knows that name.
 - **Dezent on another server:** the key travels with every request. Put a TLS proxy in front, or use a private network
   such as a VPN. The helper itself has no TLS. `serve` warns when it listens on anything but loopback.
 

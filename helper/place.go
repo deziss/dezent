@@ -55,7 +55,8 @@ func openDirChecked(p place, dir string) (*os.File, error) {
 }
 
 // checkFolder says why a folder may not be given to the helper, or returns nil. It refuses the root of a disk, the
-// home folder, system trees, a link, and any folder that holds the helper's own config, journal or trash.
+// home folder, system trees, a link, and any folder that holds the helper's own config or journal, or lies in
+// its trash. A folder that was used before, and so has a trash, may be given again.
 func checkFolder(abs, cfgDir, home string) error {
 	if abs == "" || !filepath.IsAbs(abs) {
 		return errors.New("a folder needs an absolute path")
@@ -97,8 +98,10 @@ func checkFolder(abs, cfgDir, home string) error {
 			return fmt.Errorf("%s is inside the helper's own config folder", abs)
 		}
 	}
-	if _, err := os.Lstat(filepath.Join(abs, trashDir)); err == nil {
-		return fmt.Errorf("%s already has a %s folder; choose another folder", abs, trashDir)
+	for _, part := range strings.Split(filepath.ToSlash(abs), "/") {
+		if strings.EqualFold(part, trashDir) {
+			return fmt.Errorf("%s is inside the helper's trash; choose another folder", abs)
+		}
 	}
 	return nil
 }

@@ -315,7 +315,7 @@ func (s *Service) checkOne(batch string, i int, c Change, made map[string]bool, 
 			add(i, "%s cannot be checked: %v", r.to.String(), err)
 			return r, false
 		}
-		if c.Action == "rename" && (r.from.Folder != r.to.Folder || !strings.EqualFold(r.from.Parent().Rel(), parent.Rel())) {
+		if c.Action == "rename" && (!strings.EqualFold(r.from.Folder, r.to.Folder) || !strings.EqualFold(r.from.Parent().Rel(), parent.Rel())) {
 			add(i, "a rename keeps the folder; use move to put %s in another folder", r.from.String())
 			return r, false
 		}
@@ -326,7 +326,11 @@ func (s *Service) checkOne(batch string, i int, c Change, made map[string]bool, 
 				return r, false
 			}
 		}
-		if r.hasFrom && r.from.Folder == r.to.Folder && (within(r.from, r.to) || lowerKey(r.from) == lowerKey(r.to)) {
+		if r.hasFrom && lowerKey(r.from) == lowerKey(r.to) {
+			add(i, "%s differs only in upper and lower case; use a name in between, in two batches", r.to.String())
+			return r, false
+		}
+		if r.hasFrom && within(r.from, r.to) {
 			add(i, "%s cannot go into itself", r.from.String())
 			return r, false
 		}

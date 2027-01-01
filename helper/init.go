@@ -74,6 +74,9 @@ func runInit(cfgDir string, folders []string, listen string) (*Config, error) {
 			if same(f.Path, abs) {
 				return nil, fmt.Errorf("%s is given twice", abs)
 			}
+			if inside(f.Path, abs) || inside(abs, f.Path) {
+				return nil, fmt.Errorf("%s and %s lie in each other; give only one of them", f.Path, abs)
+			}
 		}
 		c.Folders = append(c.Folders, Folder{Name: folderNameFor(abs, c.Folders), Path: abs})
 	}

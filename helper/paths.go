@@ -110,7 +110,7 @@ func ParsePath(p string) (Ref, error) {
 
 // within reports whether b is a (strict) descendant of a, compared without case on every system.
 func within(a, b Ref) bool {
-	if a.Folder != b.Folder || len(b.Parts) <= len(a.Parts) {
+	if !strings.EqualFold(a.Folder, b.Folder) || len(b.Parts) <= len(a.Parts) {
 		return false
 	}
 	for i := range a.Parts {

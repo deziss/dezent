@@ -87,7 +87,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: helper/go.mod
+          go-version: stable   # with the latest fixes of Go's own library; go.mod says the oldest that works
           cache-dependency-path: helper/go.sum
       - run: go vet ./...
       - name: Test on Linux, with the race detector
