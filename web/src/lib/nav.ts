@@ -14,7 +14,7 @@ export interface Place {
 export const PATHS: Record<string, string> = {
   chats: '/chats', agents: '/agents', apps: '/apps', runs: '/runs', tests: '/tests', jobs: '/jobs', away: '/jobs/away',
   skills: '/skills', yours: '/skills/yours',
-  folder: '/library/files', notes: '/library/notes', todos: '/library/todos', projects: '/library/projects', needs: '/needs', requests: '/needs/requests', login: '/login',
+  folder: '/library/files', notes: '/library/notes', todos: '/library/todos', projects: '/library/projects', media: '/library/media', needs: '/needs', requests: '/needs/requests', login: '/login',
 };
 const PAGES = new Map(Object.entries(PATHS).map(([page, path]) => [path, page]));
 
@@ -22,6 +22,8 @@ export function placeOf(path: string, search = ''): Place {
   const none = { chat: null, panel: null, settings: null };
   const [, first, second] = path.split('/');
   if (first === 'settings') return { ...none, page: 'settings', settings: second ? decodeURIComponent(second) : 'general' };
+  // one item of the media library: its own address under the media page
+  if (first === 'library' && second === 'media') return { ...none, page: 'media' };
   if (!first || first === 'chat') return { ...none, page: 'chat', chat: second ? decodeURIComponent(second) : null, panel: new URLSearchParams(search).get('panel') };
   return { ...none, page: PAGES.get(path.replace(/\/+$/, '')) ?? first };
 }
