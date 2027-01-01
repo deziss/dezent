@@ -41,7 +41,7 @@ export const SECTIONS: Section[] = [
   { name: 'Tests', Icon: FlaskConicalIcon, places: [{ id: 'tests', name: 'Tests', needs: 'agent_editing' }] },
   { name: 'Jobs', Icon: AlarmClockIcon, places: [{ id: 'jobs', name: 'Jobs', view: 'Scheduled', part: 'jobs' }, { id: 'away', name: 'While you were away', part: 'away' }] },
   { name: 'Library', Icon: LibraryIcon, places: [
-    { id: 'folder', name: 'Files', part: 'folder' }, { id: 'notes', name: 'Notes', part: 'notes' }, { id: 'todos', name: 'To-dos', part: 'todos' }, { id: 'projects', name: 'Projects', part: 'projects' }] },
+    { id: 'folder', name: 'Files', part: 'folder' }, { id: 'notes', name: 'Notes', part: 'notes' }, { id: 'todos', name: 'To-dos', part: 'todos' }, { id: 'projects', name: 'Projects', part: 'projects' }, { id: 'media', name: 'Media' }] },
 ];
 /** The pages of a section that are there for this person. Jobs that were done while one was away are nothing without jobs. */
 export function usePlaces() {

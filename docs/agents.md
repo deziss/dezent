@@ -1,6 +1,6 @@
 # Ready-made agents
 
-Under **Agents → New agent** there are 32 agents for common roles. Each has instructions, the tools it needs, skills that
+Under **Agents → New agent** there are 33 agents for common roles. Each has instructions, the tools it needs, skills that
 fit, example questions and a small suite of tests. All of it can be changed.
 
 | Group | Agents |

@@ -13,7 +13,8 @@ It runs on that computer, on Linux or Windows, and Dezent reaches it over MCP, a
 - Links (symbolic links, junctions) are listed as links. They are never followed and never moved.
 - Hidden names, `.git` folders and files of other owners are left out. Each folder can allow them, in the config.
 - Folders are only the ones you give at `init`. Not the whole disk, and never your home folder itself.
-- Not yet: pictures and videos. The next release adds a switch per folder for them, off by default.
+- Pictures and videos can be sent to Dezent's library, but only from a folder whose `send_media` switch is on, and
+  only when Dezent asks for them. See [Pictures and videos](#pictures-and-videos-for-the-library).
 
 Every change is written to a journal before and after it. **Undo** (`undo_changes`) puts a batch back in reverse
 order. It never overwrites: if the old place has been taken again, that item is left alone and reported.
@@ -27,6 +28,8 @@ Folders that a batch made are left in place, empty, and the reply says so.
    ```bash
    dezent-files init --folder ~/Downloads --folder ~/Pictures
    ```
+   To let Dezent's library read the pictures and videos of a folder, name it again with `--send-media` (see below):
+   `dezent-files init --folder ~/Pictures --send-media ~/Pictures`.
    It prints the address and a key. The key is shown once; the config (with the key) is in `~/.config/dezent-files`,
    mode 0600.
 3. Start it: `dezent-files serve`. It listens on `127.0.0.1:8769`, which only this computer reaches.
@@ -87,10 +90,34 @@ Each folder has its own options, all off by default:
 
 ```json
 { "name": "Downloads", "path": "/home/you/Downloads",
-  "options": { "allow_hidden": false, "allow_git": false, "allow_other_owners": false } }
+  "options": { "allow_hidden": false, "allow_git": false, "allow_other_owners": false, "send_media": false } }
 ```
 
-Change them by hand in the config file, then restart `serve`.
+Change them by hand in the config file, then restart `serve`. `dezent-files folders` shows the `media` switch of each
+folder.
+
+## Pictures and videos for the library
+
+A folder with `send_media` on lets Dezent's library take its pictures and videos, so that people can search them.
+It is off at first for every folder, and `init --send-media PATH` turns it on for a folder given with `--folder`
+(the path must match one of the `--folder` paths; any other is an error).
+
+What leaves the computer, and only when it is switched on:
+
+- **The names** of pictures and videos (JPEG, PNG, WebP, MP4, MOV, WebM) in that folder, with size and time, and only
+  while Dezent asks. Other files in it are not named in these answers.
+- **The bytes** of one picture or video at a time, when Dezent asks for that file. A picture up to 30 MB, a video up
+  to 500 MB. A file changed in the last 30 seconds is left out: it may still be being written.
+- Nothing is written. Nothing is deleted, moved or sent in any other way.
+
+The same rules as the rest apply: the folder's own path, the hidden names, `.git`, the trash, links and other
+people's files are left out. Links are never followed. A folder without the switch answers every such request with
+a refusal that says how to turn it on. The first bytes of a file are checked, not only its name: a text file named
+`.jpg` is refused, and so is a picture with a video's name.
+
+These reads are not written to the journal, and nothing is kept on the computer for them.
+
+Limits: a folder with more than 200 000 entries is refused for the listing, not listed in part.
 
 ## Undo, trash, and what is kept
 

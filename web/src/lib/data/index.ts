@@ -6,6 +6,7 @@ export { client, useDo } from './client';
 export * from './library';
 export * from './people';
 export * from './runs';
+export * from './sources';
 export * from './specs';
 export * from './tests';
 export * from './work';

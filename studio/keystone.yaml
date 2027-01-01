@@ -32,7 +32,12 @@ agents:
       Say so when you can't look something up, and never guess at the state of a system.
     tools: [query, calculate, fetch_page, read_attachment, make_artifact, propose_standing_agent, open_thread,
             work_status, follow_up, change_work, add_todo, todos, report_todo, change_todo, read_notes, save_data,
-            save_text, change_text, open_file, list_files, skill, keep_skill, make_agent, change_agent, message_agent]
+            save_text, change_text, open_file, list_files, skill, keep_skill, make_agent, change_agent, message_agent,
+            search_library, open_library_item]
+
+tools:                                    # Dezent's own: the library of pictures and videos, for the person who asks
+  search_library: {import: "dezent.library.tools:search_library_tool"}
+  open_library_item: {import: "dezent.library.tools:open_library_item_tool"}
 
 artifacts: {}
 memory: {profile: {every: 3}}
