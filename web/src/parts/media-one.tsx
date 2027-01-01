@@ -1,6 +1,6 @@
 /* One picture or video of the library: what it shows, what was read from it, and what it said and showed, by time. */
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { CopyIcon, DownloadIcon, MessageSquareIcon, PlayIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, DownloadIcon, ExternalLinkIcon, MessageSquareIcon, PlayIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Refused, why } from '@/lib/api';
@@ -12,7 +12,7 @@ import { when } from '@/lib/format';
 import { addressOf, atOf, clock, stateOf } from '@/lib/media';
 import { go, PATHS } from '@/lib/nav';
 import { Button, Empty, Icon, Lines, Page, Sure } from '@/ui';
-import { Picture, Player } from './preview';
+import { Picture, Player, useBlob } from './preview';
 
 const WHAT: Record<string, string> = { seen: 'Seen', text: 'Text', spoken: 'Said', summary: 'Summary' };
 
@@ -44,6 +44,8 @@ function Item({ m, at, seek, setSeek, act, back }: {
   const state = stateOf(m);
   const to = useNavigate();
   const video = m.kind === 'video';
+  const file = m.file;
+  const timed = video && file !== null;
   const timeline = sorted(m.pieces);
   const drop = async () => {
     try {
@@ -64,13 +66,13 @@ function Item({ m, at, seek, setSeek, act, back }: {
     <Page title={word} back={back} wide>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
         <section aria-label="The file" className="grid gap-2">
-          {video ? (
+          {file === null ? <Deleted m={m} /> : video ? (
             <>
-              <Player at={m.file} name={m.name} title={word} type={m.media_type} bytes={m.bytes} seek={seek} className="rounded-lg" />
+              <Player at={file} name={m.name} title={word} type={m.media_type} bytes={m.bytes} seek={seek} className="rounded-lg" />
               {at !== undefined && <p className="flex items-center gap-1.5 text-[12.5px] text-quiet"><PlayIcon className="size-3.5" /> Opens at {clock(at)}. Press play to watch.</p>}
             </>
-          ) : <Picture at={m.file} name={m.name} className="mx-auto max-h-[70vh] max-w-full rounded-lg bg-white" />}
-          <p className="text-[12.5px] text-quiet">{m.source === 'upload' ? 'Added by upload' : `Added from ${m.source}`}, {when(m.added_at)}{m.seconds ? `, ${clock(m.seconds)} long` : ''}</p>
+          ) : <Picture at={file} name={m.name} className="mx-auto max-h-[70vh] max-w-full rounded-lg bg-white" />}
+          <p className="text-[12.5px] text-quiet">{m.source === 'upload' ? 'Added by upload' : m.source === 'browser' ? 'Recorded in the browser' : `Added from ${m.source}`}, {when(m.added_at)}{m.seconds ? `, ${clock(m.seconds)} long` : ''}</p>
         </section>
 
         <div className="grid content-start gap-5">
@@ -80,13 +82,13 @@ function Item({ m, at, seek, setSeek, act, back }: {
             {d.summary || m.summary ? <p className="text-pretty">{d.summary || m.summary}</p> : null}
             <div className="flex flex-wrap gap-2">
               <Button small look="solid" onClick={askAbout}><MessageSquareIcon /> Ask about this</Button>
-              {m.status !== 'waiting' && m.status !== 'reading' && <Button small onClick={() => void act(() => readAgain(m.id), 'It is read again.')}><RotateCcwIcon /> Read again</Button>}
-              <Icon name="Download the file" onClick={() => void act(() => download(m.file, m.name))}><DownloadIcon /></Icon>
+              {file !== null && m.status !== 'waiting' && m.status !== 'reading' && <Button small onClick={() => void act(() => readAgain(m.id), 'It is read again.')}><RotateCcwIcon /> Read again</Button>}
+              {file !== null && <Icon name="Download the file" onClick={() => void act(() => download(file, m.name))}><DownloadIcon /></Icon>}
               <Sure name="Delete this" icon={<Trash2Icon />} say="Delete it?" go={() => void drop()} />
             </div>
           </section>
 
-          <Details d={d} video={video} onTime={s => setSeek({ at: s })} />
+          <Details d={d} video={timed} onTime={s => setSeek({ at: s })} />
         </div>
       </div>
 
@@ -97,7 +99,7 @@ function Item({ m, at, seek, setSeek, act, back }: {
             {timeline.map(p => (
               <li key={`${p.step}-${p.n}`} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b py-2 last:border-0">
                 <span className="w-16 pt-0.5">
-                  {p.at_seconds !== null && video ? (
+                  {p.at_seconds !== null && timed ? (
                     <button type="button" aria-label={`Go to ${clock(p.at_seconds)}`} onClick={() => setSeek({ at: Math.floor(p.at_seconds!) })}
                       className="nums rounded-md text-accent underline underline-offset-2 hover:text-ink">{clock(p.at_seconds)}</button>
                   ) : null}
@@ -111,8 +113,21 @@ function Item({ m, at, seek, setSeek, act, back }: {
           </ol>
         </section>
       )}
-      <p className="text-[12.5px] text-quiet">{m.read_with?.vision ? `Read with ${m.read_with.vision}.` : ''} Check the figures that matter against the file: a model can be wrong.</p>
+      <p className="text-[12.5px] text-quiet">{m.read_with?.vision ? `Read with ${m.read_with.vision}.` : ''} Check the figures that matter against the {file === null ? 'page' : 'file'}: a model can be wrong.</p>
     </Page>
+  );
+}
+
+/** In place of the player when the recording is gone: what stayed, and the way to the page it came from. */
+function Deleted({ m }: { m: MediaDetail }) {
+  const thumb = useBlob(m.thumb, 'image/jpeg');
+  const page = /^https?:\/\//i.test(m.source_address ?? '') ? m.source_address! : null;
+  return (
+    <div className="grid justify-items-start gap-3 rounded-lg border border-dashed p-4">
+      {thumb && <img src={thumb} alt="" className="max-h-48 max-w-full rounded-md" />}
+      <p>The recording was deleted after reading.</p>
+      {page && <a href={page} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 text-accent underline underline-offset-2"><ExternalLinkIcon className="size-4" /> Open the page</a>}
+    </div>
   );
 }
 

@@ -105,7 +105,7 @@ export function Glance({ thread, name, className }: { thread: string; name: stri
 }
 
 /** The live screen (VNC over a web socket that opens once). */
-function Screen({ at, mine }: { at: string; mine: boolean }) {
+export function Screen({ at, mine, label = 'The computer’s screen' }: { at: string; mine: boolean; label?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<{ viewOnly: boolean; disconnect(): void; focus(): void } | null>(null);
   const [state, setState] = useState<'opens' | 'on' | 'off'>('opens');
@@ -136,7 +136,7 @@ function Screen({ at, mine }: { at: string; mine: boolean }) {
   }, [mine, state]);
   return (
     <div className={cn('group relative aspect-[16/10] overflow-hidden rounded-xl border bg-side', mine && 'outline-2 outline-offset-2 outline-accent')}>
-      <div ref={box} aria-label="The computer’s screen" className="absolute inset-0" />
+      <div ref={box} aria-label={label} className="absolute inset-0" />
       {state === 'on' && <Icon name="Fill the whole screen" look="line" className="absolute top-2 right-2 opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" onClick={() => void box.current?.requestFullscreen()}><Maximize2Icon /></Icon>}
       {state !== 'on' && (
         <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 bg-side text-quiet">

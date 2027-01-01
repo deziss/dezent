@@ -1,14 +1,19 @@
 /* What agents may do in the browser: get past captchas, act on a site without asking, and which sites they leave alone. */
 import { GlobeIcon, GlobeLockIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { call } from '@/lib/api';
 import { useDo } from '@/lib/data';
+import { useWatch } from '@/lib/data/watch';
+import { PATHS } from '@/lib/nav';
 import { Button, Empty, Field, Icon, Lines, OnOff, Page, Row, Sure } from '@/ui';
 import { Group, Set, usePreferences } from './settings';
+import { Forget } from './watch-signin';
 
 export function Browser() {
   const act = useDo();
   const { settings, keep } = usePreferences();
+  const watching = useWatch().data?.on;
   const value = (name: string) => settings?.find(s => s.name === name)?.value;
   const captchas = value('captchas');
   return (
@@ -32,6 +37,11 @@ export function Browser() {
         <Set name="Sign-ins, history and downloads" say="Also deletes the files on their computer.">
           <Sure name="Clear" icon={<Trash2Icon />} say="Clear all?" go={() => void act(() => call('/computer', { method: 'DELETE' }), 'Cleared.')} />
         </Set>
+        {watching && (
+          <Set name="Sign-ins for videos" say={<>For the sites you signed in to on the <Link to={PATHS.watch} className="text-accent underline underline-offset-2">Watch page</Link>.</>}>
+            <Forget />
+          </Set>
+        )}
       </Group>
     </Page>
   );
