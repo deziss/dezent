@@ -36,7 +36,7 @@ const KINDS: [Kind, string, RegExp][] = [
   ['computer', 'Computer', /^(browser_|screen_|terminal$|hand_over$)/],
   ['held', 'What it holds', /^(query|read_back)$/],
   ['sums', 'Calculations', /^calculate$/],
-  ['files', 'Files', /^(make_artifact|open_file|list_files|read_attachment|save_)/],
+  ['files', 'Files', /^(make_artifact|make_media|open_file|list_files|read_attachment|save_)/],
   ['notes', 'Notes and lists', /^(read_notes|add_todo|todos|write_todos|skill|remember|recall)/],
   ['plans', 'Jobs and chats', /^(propose_standing_agent|open_thread|follow_up|change_work|work_status|make_agent|change_agent)$/],
 ];

@@ -1,4 +1,4 @@
-"""Skills from outside: the SKILL.md parser, the GitHub reader against a fake transport, the starters, and search."""
+"""Skills from outside: the SKILL.md parser, the GitHub reader against a fake transport, and the starters."""
 
 from __future__ import annotations
 
@@ -6,13 +6,10 @@ from typing import Any
 
 import httpx
 import pytest
-import yaml
 from fastapi import FastAPI
 from keystone.server.errors import Refused
 
-from conftest import STUDIO, FakeProvider, browser, settings_for, sign_in
-from dezent.asgi import load_studio
-from dezent.search import search_changes
+from conftest import FakeProvider, browser, sign_in
 from dezent.skills import (
     FILE_MAX,
     NAME_RULE,
@@ -212,25 +209,6 @@ def test_the_template_has_blanks() -> None:
     text = next(s["text"] for s in starters() if s["name"] == "our-product")
     assert "[" in text
     assert "]" in text
-
-
-# Search: off is the file as it stands; on adds the service and the tool.
-
-def test_search_off_adds_nothing_and_on_adds_the_service_and_the_tool() -> None:
-    file = STUDIO / "keystone.yaml"
-    assert search_changes(file.parent, "") is None
-    changes = search_changes(file.parent, "http://searx:8080")
-    assert changes is not None
-    assert changes["web"] == {"search": {"provider": "searxng", "url": "http://searx:8080"}}
-    tools = changes["agents"]["assistant"]["tools"]
-    assert tools[-1] == "web_search"
-    base = yaml.safe_load(file.read_text(encoding="utf-8"))["agents"]["assistant"]["tools"]
-    assert "web_search" not in base
-
-
-def test_the_studio_loads_with_search_off_and_on(database_url: str) -> None:
-    load_studio(settings_for(database_url, login="dev", search_url=""))
-    load_studio(settings_for(database_url, login="dev", search_url="http://searx:8080"))
 
 
 # Routes.

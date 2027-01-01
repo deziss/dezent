@@ -19,10 +19,10 @@ from dezent.bench.routes import bench_routes
 from dezent.bench.running import Bench
 from dezent.bench.store import Store
 from dezent.database import Database
+from dezent.extras import studio_changes
 from dezent.oidc import Provider
 from dezent.people import People
 from dezent.routes import people_routes
-from dezent.search import search_changes
 from dezent.settings import Settings
 from dezent.signin import sign_in_routes
 from dezent.skills import skill_routes
@@ -36,8 +36,8 @@ class StudioError(Exception):
 
 
 def load_studio(settings: Settings) -> Keystone:
-    """What `keystone check` says about the studio, with the search of DEZENT_SEARCH_URL added when it is set."""
-    keystone, problems = project_problems(settings.studio, changes=search_changes(settings.studio, settings.search_url))
+    """What `keystone check` says about the studio, with the search and the media services that `.env` names."""
+    keystone, problems = project_problems(settings.studio, changes=studio_changes(settings))
     wrong = [str(p) for p in problems if p.severity == "error"]
     if keystone is None or wrong:
         raise StudioError("\n".join([f"{settings.studio} has {len(wrong)} problem(s):", *wrong]))

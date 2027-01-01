@@ -1,20 +1,27 @@
 /* A look into a file without the program it belongs to. */
 import { useQuery } from '@tanstack/react-query';
+import { PlayIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { call, send, why } from '@/lib/api';
 import type { Table } from '@/lib/tables';
-import { Empty, Lines, Pills } from '@/ui';
+import { cn, size as inWords } from '@/lib/format';
+import { Button, Empty, Lines, Pills } from '@/ui';
 import { DataTable } from '@/ui/table';
 import { Text } from './text';
 
 const ending = (name: string) => name.split('.').pop()!.toLowerCase();
 const PICTURE: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
+const SOUND: Record<string, string> = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', flac: 'audio/flac', m4a: 'audio/mp4' };
+const VIDEO: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm' };
 const READ = new Set(['xlsx', 'xlsm', 'xls', 'xlsb', 'ods', 'csv', 'tsv', 'docx', 'pptx', 'log', 'html', 'htm']);
 /** Shown letter by letter, with the lines they have. */
 const PLAIN = new Set(['txt', 'py', 'js', 'ts', 'sh', 'sql', 'json', 'yaml', 'yml', 'toml', 'css', 'xml', 'r', 'tsx', 'jsx', 'go', 'rs', 'tf', 'srt', 'vtt']);
 export const isPicture = (name: string) => ending(name) in PICTURE;
+export const isSound = (name: string) => ending(name) in SOUND;
+/** A sound or a video: it is played. */
+export const isPlayed = (name: string) => isSound(name) || ending(name) in VIDEO;
 /** Whether a file can be looked at here. */
-export const canShow = (name: string) => isPicture(name) || READ.has(ending(name)) || PLAIN.has(ending(name)) || ['pdf', 'md'].includes(ending(name));
+export const canShow = (name: string) => isPicture(name) || isPlayed(name) || READ.has(ending(name)) || PLAIN.has(ending(name)) || ['pdf', 'md'].includes(ending(name));
 
 /** A file as an address for the page: the request needs our headers, which a picture can't send. */
 export function useBlob(at: string | null, type: string) {
@@ -36,10 +43,24 @@ export function Picture({ at, name, className }: { at: string; name: string; cla
   return url ? <img src={url} alt={name} className={className} /> : <Lines />;
 }
 
+/** What is fetched without being asked for; a larger one waits for a press. */
+const AT_ONCE = 25_000_000;
+/** A sound or a video with the browser's own controls. Nothing plays by itself. `bytes`: its size, where it is known. */
+export function Player({ at, name, title, bytes = 0, className }: { at: string; name: string; title: string; bytes?: number; className?: string }) {
+  const [wanted, setWanted] = useState(bytes <= AT_ONCE);
+  const url = useBlob(wanted ? at : null, SOUND[ending(name)] ?? VIDEO[ending(name)] ?? '');
+  if (!wanted) return <div className="p-3"><Button small onClick={() => setWanted(true)}><PlayIcon /> Load it ({inWords(bytes)})</Button></div>;
+  if (!url) return <Lines />;
+  return isSound(name)
+    ? <audio controls preload="metadata" src={url} aria-label={title} className={cn('w-full', className)} />
+    : <video controls playsInline preload="metadata" src={url} aria-label={title} className={cn('max-h-[70vh] w-full bg-black', className)} />;
+}
+
 /** `at`: where the server has the file. It fills the place it is given. */
 export function Preview({ at, name }: { at: string; name: string }) {
   const kind = ending(name);
   if (isPicture(name)) return <div className="min-h-0 flex-1 overflow-auto p-4"><Picture at={at} name={name} className="mx-auto max-w-full rounded-lg bg-white" /></div>;
+  if (isPlayed(name)) return <div className="min-h-0 flex-1 overflow-auto p-4"><Player at={at} name={name} title={name} className="rounded-lg" /></div>;
   if (kind === 'pdf') return <Pdf at={at} name={name} />;
   if (kind === 'html' || kind === 'htm') return <Mockup at={at} name={name} />;
   if (kind === 'md' || PLAIN.has(kind)) return <Words at={at} plain={kind !== 'md'} />;

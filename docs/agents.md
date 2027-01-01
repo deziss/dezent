@@ -35,7 +35,8 @@ skill for each (`our-product-invoices`, say) and choose it on the agents that wo
 
 Scripts, storyboards, shot lists, lyrics, ad copy, and prompts to paste into a picture, video or music tool. Designers
 also save mockups as HTML files, which open as a page in the chat: no script in them runs, and nothing is loaded from
-outside. They don't make pictures, video or sound themselves.
+outside. With a [media service](media.md) set up, they can also
+make pictures, video and sound, and ask you each time.
 
 ## Figures
 

@@ -50,7 +50,7 @@ const short = (x: unknown, most = 60) => {
 };
 /** What it does right now: `did`, for what takes long enough to be read while it is under way. */
 export const does = (tool: string, args: Record<string, unknown>): string =>
-  tool === 'make_artifact' ? (args.title ? `Making “${short(args.title)}”` : 'Making a file')
+  tool === 'make_artifact' || tool === 'make_media' ? (args.title ? `Making “${short(args.title)}”` : 'Making a file')
   : tool === 'hand_over' ? 'Waits for you at the computer' : did(tool, args);
 
 /** What a tool did, in words. Keystone's own have theirs here; a project's are named in the settings. */
@@ -69,6 +69,7 @@ export function did(tool: string, args: Record<string, unknown>): string {
     terminal: () => 'Ran a command',
     hand_over: () => 'Handed you the computer',
     make_artifact: () => 'Made a file',
+    make_media: () => `Asked for a ${/^(picture|video|voice|sound)$/.test(String(args.kind)) ? args.kind : 'piece of music'}`,
     ask_user: () => 'Asked you',
     propose_standing_agent: () => (args.asked_for ? 'Set up a job' : 'Suggested a job'),
     open_screen: () => `Opened ${short(args.place, 40)}`,

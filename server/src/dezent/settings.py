@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -38,6 +38,23 @@ class Settings(BaseSettings):
     search_url: str = ""
     """Address of a SearXNG with `json` in its search.formats: `web_search` is given to the assistant when it is set."""
 
+    fal_key: SecretStr = SecretStr("")
+    """A key of fal.ai: `make_media` makes pictures, video, voices, music and sounds with it, after a yes each time."""
+    picture_model: str = "google/nano-banana-3"
+    picture_edit_model: str = "google/nano-banana-3/edit"
+    """Makes a picture from a picture."""
+    video_model: str = "kling/v4/text-to-video"
+    video_image_model: str = "kling/v4/image-to-video"
+    """Makes a video that begins with a picture."""
+    voice_model: str = "elevenlabs/tts/eleven-v4"
+    music_model: str = "elevenlabs/music/v2.5"
+    sound_model: str = "elevenlabs/sound-effects/v3"
+    speech_url: str = ""
+    """A speech server with an OpenAI-compatible address, such as llm-secure-gateway: voices then come from it."""
+    speech_key: SecretStr = SecretStr("")
+    speech_model: str = "tts-1"
+    speech_voice: str = "alloy"
+
     login: Literal["oidc", "dev"] = "oidc"
     """`dev`: whoever opens the page is the admin. Only on this machine."""
     oidc_issuer: str = ""
@@ -60,10 +77,23 @@ class Settings(BaseSettings):
     def _none(cls, given: object) -> object:
         return given or None
 
-    @field_validator("search_url")
+    @field_validator("search_url", "speech_url")
     @classmethod
-    def _search_plain(cls, url: str) -> str:
+    def _address(cls, url: str) -> str:
         return url.strip().rstrip("/")
+
+    @field_validator("picture_model", "picture_edit_model", "video_model", "video_image_model", "voice_model",
+                     "music_model", "sound_model", "speech_model", "speech_voice")
+    @classmethod
+    def _named(cls, given: str, info: ValidationInfo) -> str:
+        """A line of `.env` that is left empty means the usual one."""
+        usual: str = cls.model_fields[str(info.field_name)].default
+        return given.strip() or usual
+
+    @field_validator("fal_key", "speech_key")
+    @classmethod
+    def _key(cls, key: SecretStr) -> SecretStr:
+        return SecretStr(key.get_secret_value().strip())
 
     @field_validator("url")
     @classmethod
@@ -84,6 +114,8 @@ class Settings(BaseSettings):
             raise ValueError("DEZENT_URL must be an origin, such as https://dezent.example.org")
         if self.search_url and urlsplit(self.search_url).scheme not in ("http", "https"):
             raise ValueError("DEZENT_SEARCH_URL must be the address of a SearXNG, such as http://searxng:8080")
+        if self.speech_url and urlsplit(self.speech_url).scheme not in ("http", "https"):
+            raise ValueError("DEZENT_SPEECH_URL must be the address of a speech server, such as http://gateway:6130/v1")
         if self.login == "dev":
             if not (is_local(self.host) and is_local(at.hostname)):
                 raise ValueError("DEZENT_LOGIN=dev lets everybody in as admin, so DEZENT_HOST and DEZENT_URL must be "
