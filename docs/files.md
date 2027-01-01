@@ -71,8 +71,8 @@ before you allow it. Then choose "More info" and "Run anyway".
 - **Dezent on this same computer, not in Docker:** use `http://127.0.0.1:8769/mcp`.
 - **Dezent in Docker on this computer:** a container can't reach `127.0.0.1` of the host. Use
   `host.docker.internal`:
-  - Docker Desktop (Windows, macOS): `http://host.docker.internal:8769/mcp` works as it is. Set `--listen` to
-    `0.0.0.0:8769` only if it does not, and put `allowed_hosts` in the config (see below).
+  - Docker Desktop (Windows, macOS): try `http://host.docker.internal:8769/mcp` first. If it does not connect, use the
+    Linux way below. This has not been tried on Docker Desktop here.
   - Linux: in `compose.yaml`, under the Dezent service, add `extra_hosts: ["host.docker.internal:host-gateway"]`. Then
     listen on the Docker bridge address, usually `172.17.0.1:8769`, and give `host.docker.internal:8769` in
     `allowed_hosts`.
@@ -97,7 +97,8 @@ Change them by hand in the config file, then restart `serve`.
 
 - `list_changes` shows the batches, with their status: done, stopped, interrupted, or undone. A batch that was
   interrupted by a crash or a power cut is shown as such; undo puts back only what really moved.
-- `undo_changes` takes a batch id. Each batch can be undone once.
+- `undo_changes` takes a batch id. A batch that is fully put back cannot be undone again; one with items left behind
+  can be tried again.
 - The journals are in the config folder (`~/.config/dezent-files/journal` or `%AppData%\dezent-files\journal`). They
   are kept; remove them by hand if you want.
 - The trash is `.dezent-trash` in each folder. Look in it yourself and empty it when you want.
