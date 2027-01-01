@@ -34,6 +34,9 @@ type FolderOptions struct {
 	AllowHidden      bool `json:"allow_hidden"`
 	AllowGit         bool `json:"allow_git"`
 	AllowOtherOwners bool `json:"allow_other_owners"`
+	// SendMedia lets pictures and videos of this folder be listed and fetched over /media. Off, nothing of the
+	// folder's contents leaves the computer, as before.
+	SendMedia bool `json:"send_media"`
 }
 
 const minKeyLen = 32

@@ -13,7 +13,7 @@ func TestInitRefusesFoldersInEachOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, order := range [][]string{{filepath.Dir(in), in}, {in, filepath.Dir(in)}} {
-		if _, err := runInit(filepath.Join(t.TempDir(), "cfg"), order, ""); err == nil {
+		if _, err := runInit(filepath.Join(t.TempDir(), "cfg"), order, nil, ""); err == nil {
 			t.Errorf("%v lie in each other and must be refused", order)
 		}
 	}

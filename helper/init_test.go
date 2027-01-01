@@ -74,7 +74,7 @@ func TestInitWritesOnceWithPrivateFile(t *testing.T) {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	c, err := runInit(cfg, []string{folder}, "127.0.0.1:8769")
+	c, err := runInit(cfg, []string{folder}, nil, "127.0.0.1:8769")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestInitWritesOnceWithPrivateFile(t *testing.T) {
 	if len(c.Folders) != 1 || c.Folders[0].Name != "work" || c.Folders[0].Path != folder {
 		t.Fatalf("folders %+v", c.Folders)
 	}
-	if _, err := runInit(cfg, []string{folder}, ""); err == nil || !strings.Contains(err.Error(), "not replaced") {
+	if _, err := runInit(cfg, []string{folder}, nil, ""); err == nil || !strings.Contains(err.Error(), "not replaced") {
 		t.Fatalf("a second init must not replace the config: %v", err)
 	}
 	if runtime.GOOS != "windows" {

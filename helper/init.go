@@ -45,9 +45,18 @@ func folderNameFor(abs string, taken []Folder) string {
 }
 
 // runInit writes a new config for the given folders and returns the key, which is shown once.
-func runInit(cfgDir string, folders []string, listen string) (*Config, error) {
+func runInit(cfgDir string, folders, sendMedia []string, listen string) (*Config, error) {
 	if len(folders) == 0 {
 		return nil, errors.New("give at least one --folder PATH")
+	}
+	// --send-media must name a folder that is also given with --folder: a switch for nothing is a typo to report.
+	want := map[string]bool{}
+	for _, p := range sendMedia {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			return nil, err
+		}
+		want[filepath.Clean(abs)] = true
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -78,7 +87,18 @@ func runInit(cfgDir string, folders []string, listen string) (*Config, error) {
 				return nil, fmt.Errorf("%s and %s lie in each other; give only one of them", f.Path, abs)
 			}
 		}
-		c.Folders = append(c.Folders, Folder{Name: folderNameFor(abs, c.Folders), Path: abs})
+		on := false
+		for w := range want {
+			if same(w, abs) {
+				on = true
+				delete(want, w)
+			}
+		}
+		opts := FolderOptions{SendMedia: on}
+		c.Folders = append(c.Folders, Folder{Name: folderNameFor(abs, c.Folders), Path: abs, Options: opts})
+	}
+	for w := range want { // what is left named nothing given with --folder
+		return nil, fmt.Errorf("--send-media %s is not one of the --folder paths", w)
 	}
 	if err := SaveNewConfig(cfgFile, c); err != nil {
 		return nil, err

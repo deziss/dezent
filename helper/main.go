@@ -19,7 +19,7 @@ var version = "dev"
 const defaultListen = "127.0.0.1:8769"
 
 const usage = `usage:
-  dezent-files init --folder PATH [--folder PATH] [--listen ADDR] [--config-dir DIR]
+  dezent-files init --folder PATH [--folder PATH] [--send-media PATH] [--listen ADDR] [--config-dir DIR]
   dezent-files serve [--listen ADDR] [--config-dir DIR]
   dezent-files folders [--config-dir DIR]
   dezent-files version
@@ -48,6 +48,8 @@ func run(args []string) error {
 	listen := fs.String("listen", "", "address to listen on (default "+defaultListen+")")
 	cfgDir := fs.String("config-dir", "", "config folder (default: the person's AppData or ~/.config)")
 	fs.Var(&folders, "folder", "a folder to give the helper (init); repeat for more")
+	var sendMedia folderFlags
+	fs.Var(&sendMedia, "send-media", "a folder given with --folder whose pictures and videos may be sent to Dezent (init)")
 	if err := fs.Parse(rest); err != nil {
 		return err
 	}
@@ -68,7 +70,7 @@ func run(args []string) error {
 		if addr == "" {
 			addr = defaultListen
 		}
-		c, err := runInit(dir, folders, addr)
+		c, err := runInit(dir, folders, sendMedia, addr)
 		if err != nil {
 			return err
 		}
@@ -87,7 +89,11 @@ func run(args []string) error {
 			return err
 		}
 		for _, f := range c.Folders {
-			fmt.Printf("%-20s %s\n", f.Name, f.Path)
+			media := "off"
+			if f.Options.SendMedia {
+				media = "on"
+			}
+			fmt.Printf("%-20s media %-4s %s\n", f.Name, media, f.Path)
 		}
 		return nil
 	case "serve":
