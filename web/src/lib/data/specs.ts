@@ -33,6 +33,8 @@ export interface Summary {
   changed_at: string | null;
   changed_by: string | null;
   set_aside: Problem[];
+  /** The labels the agent carries, such as `group`; none for an agent made before labels. */
+  labels?: Record<string, string>;
 }
 export interface Listed {
   agents: Summary[];
@@ -64,7 +66,8 @@ export interface Parts {
   models: { names: string[]; default: string | null };
   tools: Tool[];
   mcp: { server: string; source: 'files' | 'running'; scopes: string[]; tools: Tool[]; problem: string | null }[];
-  skills: { name: string; description: string }[];
+  /** Skills of the project's files and of the team. `on`: whether agents are told of it; `source`: where it comes from. */
+  skills: { name: string; description: string; source?: 'files' | 'shared'; on?: boolean }[];
   collections: { name: string; about: string }[];
   members: { name: string; label: string; description: string; kind: string }[];
 }

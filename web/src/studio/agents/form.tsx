@@ -1,6 +1,7 @@
 /* The usual fields of an agent, in plain words. Each change is handed up as the whole document, so that what the form does
    not show is carried on untouched. The fieldset is disabled for an agent that can only be changed in code. */
 import type { ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import { Area, Field, Select, Several } from '@/ui';
 import type { Doc, Parts, Problem } from '@/lib/data/specs';
 import { Problems } from './parts';
@@ -27,6 +28,9 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
   const servers = parts.mcp.find(s => s.server === app?.server);
   const kept = keptFields(doc);
   const members = parts.members.filter(m => m.name !== name);
+  // the team's skills come with the parts too; an older server does not say whether they are on, and then they count as on
+  const skills = parts.skills;
+  const offChosen = skills.filter(s => s.on === false && chosenSkills(doc).includes(s.name)).map(s => s.name);
   return (
     <fieldset disabled={fixed} className="grid min-w-0 gap-0 disabled:opacity-70">
       <Part label="Name shown to people" by={at('label')}>
@@ -71,10 +75,19 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
         )}
       </Part>
       <Part label="Skills" help="Ways of working it can open when it needs one." by={at('skills')}>
-        {parts.skills.length ? (
-          <Several name="Skills" of={parts.skills.map(s => ({ name: s.name, label: s.name, about: s.description }))}
-            chosen={chosenSkills(doc)} set={names => set(setSkills(doc, names))} />
-        ) : <p className="text-quiet">The project has no skills yet.</p>}
+        {skills.length ? (
+          <>
+            <Several name="Skills" of={skills.map(s => ({ name: s.name, label: s.name, about: skillSays(s) }))}
+              chosen={chosenSkills(doc)} set={names => set(setSkills(doc, names))} />
+            {offChosen.length > 0 && (
+              <p className="text-[12.5px] text-pretty text-warn">
+                {offChosen.join(', ')} {offChosen.length === 1 ? 'is' : 'are'} off: no agent is told of {offChosen.length === 1 ? 'it' : 'them'} until {offChosen.length === 1 ? 'it is' : 'they are'} switched on under Skills.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-quiet">The project has no skills yet. <Link to="/skills" className="underline">Add them on the Skills page</Link>.</p>
+        )}
       </Part>
       {kind === 'orchestrator' && (
         <Part label="Team" help="The agents it may hand work to. Each one of them answers in its own words." by={at('members')}>
@@ -90,6 +103,9 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
     </fieldset>
   );
 }
+
+/** What a skill is, before it is chosen: where it comes from, and that it is off. */
+const skillSays = (s: Parts['skills'][number]) => `${s.source === 'shared' ? 'Team skill' : 'From the project’s files'}${s.on === false ? ', off' : ''}. ${s.description}`;
 
 /** One field: its name, what it is for, the control, and what is wrong with it. */
 function Part({ label, help, by, children }: { label: string; help?: string; by: Problem[]; children: ReactNode }) {

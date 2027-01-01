@@ -164,3 +164,6 @@ export function problemsByField(name: string, problems: Problem[]): Map<string, 
   }
   return by;
 }
+
+/** The name of an agent: small letters, digits and underscores, starting with a letter. The editor and the gallery check it alike. */
+export const NAME = /^[a-z][a-z0-9_]*$/;
