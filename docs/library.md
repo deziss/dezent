@@ -86,6 +86,34 @@ The `score` of a piece is 0 to 1 and relative: a word match scores from 0.5 up; 
 Everything is for the person who is signed in. Another person's id answers exactly like an unknown one (404).
 `most_bytes` is the quota in bytes.
 
+## The page: Library → Media
+
+The page is at `/library/media`, as the "Media" tab of the Library section beside Files, Notes, To-dos and Projects.
+An item opens at `/library/media/<id>`; `?at=12` opens a video at its twelfth second. That is the address an agent
+cites, and it opens the page in the app.
+
+- **Adding.** Drop files on the page, or choose files or a folder. Files that are neither a picture nor a video are
+  left out and counted. When more than 20 are chosen, a window first says how many there are, their size, the video
+  lengths (read in the browser; a video whose length the browser can't read counts as 30 minutes) and the most model
+  requests they can cost. Nothing is sent before a yes. Two files go up at a time; each has its own progress and cancel.
+  A refusal shows the server's reason; a file that is there already says so.
+- **Leaving.** Leaving the media page while files are still going up asks first; closing the tab warns too.
+- **The list.** Each item shows its thumbnail, its name or title, a video's length and its state: waiting, reading
+  with a per cent, read, partly read (the problem says what is missing) or failed (the reason, and "Read again").
+  The list is read again by itself only while something is waiting or being read.
+- **Search and filters** are in the address: `?q=`, `?kind=picture|video`, `?status=`, `?tag=`. A search shows the
+  matching text of each item, and for a video the second it is at. More items load with "Show more".
+- **The item.** The picture, or the video with its player at the second asked for (it does not start by itself); the
+  summary; the details, with empty groups left out; links shown as text with a copy button, never as links, since they
+  come from outside; the list of what was seen and said, by time, where a time moves the video there. "Ask about this"
+  opens a new chat with the item's name and address written in, for the person to finish. "Read again" and "Delete"
+  are on the item; delete asks first.
+- **Export and delete all** are on the page: JSON or CSV of the whole library, and delete everything after a question.
+- **Not set up** is said on the page: no hearing model (sound is not read) and no embedding model (search by words only).
+
+Not done on the page yet: a single item's export (the export is the whole library), the computer and browser sources,
+and a status filter while searching (the server ignores the state with a search; the page filters the loaded results).
+
 ## For agents
 
 Two tools, for the person who asks and never in a run that nobody waits on: `search_library(query, kind?, tag?)` and
