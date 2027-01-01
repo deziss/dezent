@@ -1,23 +1,23 @@
 /* The ready-made role agents, where a new agent is started: filter by group, search, and one line each. Add saves the agent with
    its skills and tests; Change first opens the editor with the same document, and nothing is saved until the person saves. */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { call, why } from '@/lib/api';
 import { newChat } from '@/lib/chat';
 import { type Listed, type Parts, saveDraft, useAgentParts } from '@/lib/data/specs';
+import { addStarter, conflicted, type Starter, useStarters } from '@/lib/data/skills';
 import { saveSuite } from '@/lib/data/tests';
 import { go } from '@/lib/nav';
 import { Button, Empty, Pills, Search } from '@/ui';
 import { Tag } from './parts';
-import { addStarter, fetchStarters, isTaken, type StarterSkill } from './skills';
 import { ALL, fitOf, getsOf, GROUPS, groupWord, type Group, matches, type Preset, presetDoc, presetSuite, type Fit } from './presets';
 import { offerSeed } from './seed';
 
 export function Gallery({ listed }: { listed: Listed }) {
   const { data: parts, error } = useAgentParts();
-  const starters = useQuery({ queryKey: ['skill-starters'], queryFn: fetchStarters, retry: false });
+  const starters = useStarters(true);
   const [group, setGroup] = useState<Group | 'all'>('all');
   const [words, setWords] = useState('');
   if (error) return <Empty>{`The ready-made agents can't be shown: ${why(error)}`}</Empty>;
@@ -42,7 +42,7 @@ export function Gallery({ listed }: { listed: Listed }) {
 
 type Result = { kind: 'made'; tests: boolean; notAdded: string[]; switchedOff: string[] } | { kind: 'failed'; why: string };
 
-function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; listed: Listed; starters: StarterSkill[] | null }) {
+function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; listed: Listed; starters: Starter[] | null }) {
   const to = useNavigate();
   const lists = useQueryClient();
   const going = useRef(false); // a second press while the first runs does nothing
@@ -66,7 +66,7 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
           await addStarter(s);
           skills.push(name);
         } catch (e) {
-          if (isTaken(e)) skills.push(name); // there already: added before, or by somebody else
+          if (conflicted(e)) skills.push(name); // there already: added before, or by somebody else
           else notAdded.push(name);
         }
       }
@@ -85,7 +85,7 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
       setResult({ kind: 'made', tests, notAdded, switchedOff: fit.template.filter(n => skills.includes(n)) });
       void lists.invalidateQueries();
     } catch (e) {
-      if (isTaken(e)) setResult({ kind: 'failed', why: 'Somebody made an agent with this name meanwhile. It is shown as there now.' });
+      if (conflicted(e)) setResult({ kind: 'failed', why: 'Somebody made an agent with this name meanwhile. It is shown as there now.' });
       else setResult({ kind: 'failed', why: why(e) });
       await lists.invalidateQueries(); // what was made so far is known before it can be pressed again
     } finally {

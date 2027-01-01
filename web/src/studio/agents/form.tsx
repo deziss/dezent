@@ -31,6 +31,7 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
   // the team's skills come with the parts too; an older server does not say whether they are on, and then they count as on
   const skills = parts.skills;
   const offChosen = skills.filter(s => s.on === false && chosenSkills(doc).includes(s.name)).map(s => s.name);
+  const gone = chosenSkills(doc).filter(n => !skills.some(s => s.name === n));
   return (
     <fieldset disabled={fixed} className="grid min-w-0 gap-0 disabled:opacity-70">
       <Part label="Name shown to people" by={at('label')}>
@@ -75,10 +76,13 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
         )}
       </Part>
       <Part label="Skills" help="Ways of working it can open when it needs one." by={at('skills')}>
-        {skills.length ? (
+        {skills.length || gone.length ? (
           <>
             <Several name="Skills" of={skills.map(s => ({ name: s.name, label: s.name, about: skillSays(s) }))}
               chosen={chosenSkills(doc)} set={names => set(setSkills(doc, names))} />
+            {gone.length > 0 && (
+              <p className="text-[12.5px] text-pretty text-warn">There is no skill called {gone.join(' or ')} any more. The agent works without {gone.length === 1 ? 'it' : 'them'}.</p>
+            )}
             {offChosen.length > 0 && (
               <p className="text-[12.5px] text-pretty text-warn">
                 {offChosen.join(', ')} {offChosen.length === 1 ? 'is' : 'are'} off: no agent is told of {offChosen.length === 1 ? 'it' : 'them'} until {offChosen.length === 1 ? 'it is' : 'they are'} switched on under Skills.

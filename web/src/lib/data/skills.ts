@@ -50,7 +50,10 @@ export const readSkills = async (body: { texts: string[] } | { address: string }
 export async function newestTeam(name: string): Promise<TeamSkill | undefined> {
   return (await call<{ skills: TeamSkill[] }>('/skills/shared')).skills.find(s => s.name === name);
 }
-/** A refusal that a change was made on a newer revision: 409. */
+/** Adds a ready-made skill to the team. One with blanks is added switched off. */
+export const addStarter = (s: Starter) =>
+  call<TeamSkill>('/skills/shared', { json: { name: s.name, when: s.when, text: s.text, on: !s.template, source: null } });
+/** A refusal with 409: the name is taken, or a change was made on a newer revision. */
 export const conflicted = (e: unknown) => e instanceof Refused && e.status === 409;
 /** After a change: the list, and what the agent form offers. */
 export const teamKeyOf = (queries: QueryClient) => {

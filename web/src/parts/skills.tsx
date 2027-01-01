@@ -6,7 +6,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { call, why } from '@/lib/api';
 import {
-  conflicted, mentioned, newestTeam, OWN, readSkills, teamKeyOf, textOf, useStarters, useTeam, type Reading, type Starter, type TeamSkill,
+  addStarter, conflicted, mentioned, newestTeam, OWN, readSkills, teamKeyOf, textOf, useStarters, useTeam, type Reading, type Starter, type TeamSkill,
 } from '@/lib/data/skills';
 import { useCan, useDo } from '@/lib/data';
 import { useWho } from '@/studio/agents/who';
@@ -127,8 +127,8 @@ export function TeamSkills() {
     if (made === 'conflict') toast.error(`There is already a skill called ${r.name}.`);
     return made === 'ok';
   };
-  const addStarter = async (s: Starter) => {
-    const made = await change(() => call('/skills/shared', { method: 'POST', json: { name: s.name, when: s.when, text: s.text, on: !s.template, source: null } }), s.template ? 'Added, switched off: fill in its blanks first.' : 'Added.');
+  const take = async (s: Starter) => {
+    const made = await change(() => addStarter(s), s.template ? 'Added, switched off: fill in its blanks first.' : 'Added.');
     if (made === 'conflict') toast.error(`There is already a skill called ${s.name}.`);
   };
 
@@ -167,7 +167,7 @@ export function TeamSkills() {
             <Group title="Ready-made" say="Add one with a press. Ones with blanks are added switched off: fill them in first.">
               {starters.data.map(s => (
                 <Set key={s.name} name={s.name} say={s.when}>
-                  <Button small disabled={names.includes(s.name)} onClick={() => void addStarter(s)}>{names.includes(s.name) ? <><CheckIcon /> Added</> : <><PlusIcon /> {s.template ? 'Add, switched off' : 'Add'}</>}</Button>
+                  <Button small disabled={names.includes(s.name)} onClick={() => void take(s)}>{names.includes(s.name) ? <><CheckIcon /> Added</> : <><PlusIcon /> {s.template ? 'Add, switched off' : 'Add'}</>}</Button>
                 </Set>
               ))}
             </Group>
