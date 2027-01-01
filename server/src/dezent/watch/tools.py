@@ -6,18 +6,16 @@ Never in a run that nobody waits on. What the page says is data, fenced as the l
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
-from keystone.core.fencing import fence
-from keystone.core.holding import hold
 from keystone.core.question import NO_SAID, agreed, without_yes
 from keystone.core.run import current
 from keystone.core.tooling import Runtime, own_tool
 from keystone.core.words import phrase
 from keystone.server.errors import Refused
 
-from dezent.library.tools import _address
+from dezent.library.tools import open_library_item
 from dezent.watch.addresses import checked_links
 from dezent.watch.service import DEFAULT_MINUTES, MANY, MOST_MINUTES, Watch
 
@@ -27,7 +25,7 @@ NOT_SET = "Watching videos is not set up on this server."
 ALONE = "Nobody is there to say yes to watching a video, and nothing is watched without one."
 MINUTES_FLOOR = 1
 WAIT_MARGIN_S = 10 * 60
-"""Waited for beyond the length of the video: the queue before it and the writing of its file."""
+"""Waited for beyond the length of the video: the queue before it, and the reading of its recording."""
 
 
 def _question(site: str) -> str:
@@ -91,48 +89,30 @@ async def watch_video(urls: list[str], runtime: Runtime, minutes: int = DEFAULT_
         lines = [f"{r['site']} — {r['url']} (watch {r['id']}, {r['status']})" for r in map(_row, rows)]
         return (
             f"{len(rows)} videos are queued, one after another: {'; '.join(lines)}. The answer for each comes when "
-            "it is in the library: open them then with open_library_item.",
+            "it is in the library: find them then with search_library.",
             {},
         )
     row = rows[0]
     if row["status"] != "done":
         row = await watch.until_settled(owner, row["id"], length * 60 + WAIT_MARGIN_S)
-    return await _answer(runtime, watch, owner, row)
+    return await _answer(runtime, row)
 
 
 def _row(row: Any) -> dict[str, Any]:
     return {"id": row["id"], "site": row["site"], "url": row["url"], "status": row["status"]}
 
 
-async def _answer(runtime: Runtime, watch: Watch, owner: UUID, row: Any) -> tuple[str, dict[str, Any]]:
-    ctx = current(runtime)
+async def _answer(runtime: Runtime, row: Any) -> tuple[str, dict[str, Any]]:
     status = row["status"]
     if status in ("failed", "stopped") or (status == "done" and row["item"] is None):
         return f"Not watched: {row['problem'] or status}.", {}
-    if status in ("waiting", "playing"):
+    if status != "done":
         return (
-            f"Still on its way (watch {row['id']}): the video is not in the library yet. Open it later with "
-            "open_library_item, or look at the Watch page.",
+            f"Still on its way (watch {row['id']}, {status}): the video is not read yet. Say so; the person finds it on "
+            "the Watch page, and you can look for it with search_library later.",
             {},
         )
-    found = await watch.library.detail(owner, cast(UUID, row["item"]))
-    if found is None:
-        return "The recording is no longer in your library.", {}
-    value = {
-        "id": found["id"],
-        "name": found["name"],
-        "kind": found["kind"],
-        "title": found["title"],
-        "summary": found["summary"],
-        "status": found["status"],
-        "address": _address(found["id"], None),
-        "file": found["file"],
-    }
-    result = hold(ctx, value, kind="item", source="library", outside=True)
-    note = " The recording was deleted after it was read; its details stay." if found["file"] is None else ""
-    line = f"{found['name']} ({found['kind']}, {found['status']}) — {value['address']}"
-    text = f"{result.id}: the video, with its source address.{note}\n{fence(line, 'the library', 'library item')}"
-    return text, {"result_ids": [result.id]}
+    return await open_library_item(str(row["item"]), runtime)
 
 
 watch_video_tool = own_tool(watch_video, holds=True, needs_person=True, slow=True)

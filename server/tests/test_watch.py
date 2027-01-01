@@ -89,6 +89,8 @@ class Engine:
         self.delay = 0.05
         self.fail: Exception | None = None
         self.empty = False
+        self.deaf = 0
+        """So many stops are not heard: the page is still loading."""
         self.in_hand: set[str] = set()
         self.present: set[str] = set()
         self.watched: list[tuple[str, str, float]] = []
@@ -144,6 +146,9 @@ class Engine:
 
     async def stop_watch(self, person: Principal, thread: str | None) -> bool:
         event = self._stops.get(person.user_id)
+        if self.deaf > 0:
+            self.deaf -= 1
+            return False
         if event is None or event.is_set():
             return False
         event.set()
@@ -368,6 +373,33 @@ async def test_a_playing_watch_that_is_stopped_keeps_what_was_there(
         assert found["status"] in ("done", "saving")
         item = await until_done_item(client, found)
         assert item["file"] is not None  # keep was on: the recording stays
+
+
+async def test_a_stop_while_the_page_still_loads_is_given_again_until_it_is_heard(
+    database_url: str, provider: Any, tmp_path: Path, webm: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(watch_service, "STOP_S", 0.05)
+    async with watching(database_url, provider, tmp_path, webm, monkeypatch) as (_app, client, engine):
+        await agree(client)
+        engine.delay, engine.deaf = 30, 3
+        row = (await queued(client, [LINK.format(1)], keep=True))[0]
+        await wait_for_status(client, row["id"], "playing")
+        assert (await client.post(f"{WATCH}/{row['id']}/stop")).status_code == 200
+        found = await wait_for_status(client, row["id"], "done", "saving", "failed", seconds=20)
+        assert found["stopped"] == "asked"
+
+
+async def test_the_queue_gives_one_of_each_person_and_two_workers_never_pick_the_same_person(
+    database_url: str, provider: Any, tmp_path: Path, webm: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with watching(database_url, provider, tmp_path, webm, monkeypatch) as (app, client, _engine):
+        watch = app.state.api.state.keystone.services["watch"]
+        await watch.close()  # its workers are not in the way: the test picks
+        await agree(client)
+        rows = await queued(client, [LINK.format(n) for n in range(5)])
+        assert [str(r["id"]) for r in await watch.store.waiting()] == [rows[0]["id"]]
+        picked = [r for r in await asyncio.gather(*(watch._next() for _ in range(4))) if r is not None]
+        assert [str(r["id"]) for r in picked] == [rows[0]["id"]]
 
 
 async def until_done_item(client: httpx.AsyncClient, found: dict[str, Any]) -> dict[str, Any]:
@@ -615,7 +647,7 @@ async def test_the_tool_asks_nothing_when_nobody_waits_and_answers_from_the_libr
         assert "Nobody is there" in text
         await agree(client)
         text, result = await watch_tools.watch_video([LINK.format(6)], _context(owner, keystone).runtime, minutes=1)
-        assert "the video, with its source address" in text, text
+        assert "the item, with its source address" in text, text
         assert "the library" in text
         assert result.get("result_ids")
         assert asked == []

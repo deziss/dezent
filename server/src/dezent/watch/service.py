@@ -34,7 +34,7 @@ from dezent.library import media
 from dezent.library.service import Library
 from dezent.settings import Settings
 from dezent.watch.addresses import checked_site
-from dezent.watch.store import WatchStore
+from dezent.watch.store import ENDED, WatchStore
 
 log = logging.getLogger("dezent.watch")
 MOST_MINUTES = 30
@@ -44,6 +44,7 @@ MANY = 20
 PAUSE_S = (8.0, 20.0)
 IDLE_S = 2.0
 SWEEP_S = 5.0
+STOP_S = 1.0
 FOLDER = "watching"
 GONE = "the item was removed from the library"
 RESTARTED = "the server was restarted while this was playing"
@@ -99,6 +100,9 @@ class Watch:
         self.store = WatchStore(db)
         self.rng = rng or random.Random()  # noqa: S311 - pauses between watches, not secrets
         self._wake = asyncio.Event()
+        self._picking = asyncio.Lock()
+        """One worker picks at a time: two could start two watches of one person."""
+        self._stopping: set[asyncio.Task[None]] = set()
         self._busy: set[UUID] = set()
         self._rest: dict[UUID, float] = {}
         self._tasks: list[asyncio.Task[None]] = []
@@ -115,9 +119,10 @@ class Watch:
         self._tasks.append(asyncio.create_task(self._sweep_forever(), name="watch-sweep"))
 
     async def close(self) -> None:
-        for task in self._tasks:
+        tasks = [*self._tasks, *self._stopping]
+        for task in tasks:
             task.cancel()
-        for task in self._tasks:
+        for task in tasks:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
         self._tasks = []
@@ -148,15 +153,16 @@ class Watch:
 
     async def _next(self) -> DictRow | None:
         """The first waiting watch whose person is free: none playing, none resting, none with the browser in hand."""
-        now = time.monotonic()
-        for row in await self.store.waiting():
-            owner = row["owner"]
-            if owner in self._busy or self._rest.get(owner, 0.0) > now or self._in_hand(owner):
-                continue
-            if await self.store.claim(row["id"]):
-                self._busy.add(owner)
-                return row
-        return None
+        async with self._picking:
+            now = time.monotonic()
+            for row in await self.store.waiting():
+                owner = row["owner"]
+                if owner in self._busy or self._rest.get(owner, 0.0) > now or self._in_hand(owner):
+                    continue
+                if await self.store.claim(row["id"]):
+                    self._busy.add(owner)
+                    return row
+            return None
 
     def _in_hand(self, owner: UUID) -> bool:
         found = self.computers.of(person(owner), None)
@@ -304,11 +310,25 @@ class Watch:
         if found["status"] == "playing":
             await self.store.ask_stop(owner, watch)
             try:
-                await self.computers.stop_watch(person(owner), None)
+                heard = await self.computers.stop_watch(person(owner), None)
             except KeystoneError as exc:
                 raise Refused(409, "watch.stop", why(exc)) from exc
+            if not heard:  # its page is still loading: the stop is given once there is a recording to end
+                task = asyncio.create_task(self._stop_soon(owner, watch), name="watch-stop")
+                self._stopping.add(task)
+                task.add_done_callback(self._stopping.discard)
             return await self._found(owner, watch)
         raise Refused(409, "watch.over", "it has ended already: there is nothing to stop")
+
+    async def _stop_soon(self, owner: UUID, watch: UUID) -> None:
+        while True:
+            await asyncio.sleep(STOP_S)
+            row = await self.store.one(owner, watch)
+            if row is None or row["status"] != "playing":
+                return
+            with contextlib.suppress(KeystoneError):
+                if await self.computers.stop_watch(person(owner), None):
+                    return
 
     async def remove(self, owner: UUID, watch: UUID) -> None:
         found = await self.store.one(owner, watch)
@@ -326,11 +346,11 @@ class Watch:
         return found
 
     async def until_settled(self, owner: UUID, watch: UUID, seconds: float, poll: float = 2.0) -> DictRow:
-        """The watch once it is no longer waiting or playing, or once `seconds` have passed."""
+        """The watch once it has ended, its recording read, or once `seconds` have passed."""
         end = time.monotonic() + seconds
         while True:
             found = await self._found(owner, watch)
-            if found["status"] not in ("waiting", "playing") or time.monotonic() >= end:
+            if found["status"] in ENDED or time.monotonic() >= end:
                 return found
             await asyncio.sleep(poll)
 

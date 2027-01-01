@@ -92,8 +92,4 @@ fenced as the library's is.
 
 - Signed-in sites: a sign-in made by hand on a site was not tried with a real account.
 - Real sites: no video of a real site was watched. The test page is a file on a machine of the author's own.
-- The live screen and the hand-over of the browser: see the note on the engine's capabilities in the release notes of the
-  build; they need an engine change before they work here.
 - More than two browsers in the compose file, and more than one server sharing the browsers.
-- A Stop pressed in the moment between a watch's start and its browser's first request is not seen: that video plays to its
-  end, and is kept.

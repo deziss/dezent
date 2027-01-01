@@ -39,10 +39,12 @@ class WatchStore:
             f"SELECT {ROW} FROM dezent.watches WHERE owner = %s ORDER BY made_at DESC, id LIMIT %s", (owner, limit)
         )
 
-    async def waiting(self, limit: int = 200) -> list[DictRow]:
-        """Waiting watches of everybody, in the order they were asked for."""
+    async def waiting(self) -> list[DictRow]:
+        """The next waiting watch of each person, the one asked for first in front: nobody's long list is in the way of
+        somebody else's."""
         return await self.db.rows(
-            f"SELECT {ROW} FROM dezent.watches WHERE status = 'waiting' ORDER BY made_at, id LIMIT %s", (limit,)
+            f"SELECT * FROM (SELECT DISTINCT ON (owner) {ROW} FROM dezent.watches WHERE status = 'waiting' "
+            "ORDER BY owner, made_at, id) next ORDER BY made_at, id"
         )
 
     async def saving(self) -> list[DictRow]:

@@ -214,10 +214,10 @@ class Store:
             return taken
 
     async def by_address(self, owner: UUID, address: str) -> DictRow | None:
-        """The newest item that was watched from this address (`watch`), if the library holds one."""
+        """The newest item that was watched from this address (`watch`), if the library holds one that could be read."""
         return await self.db.row(
             f"SELECT {ITEM} FROM dezent.library_items WHERE owner = %s AND source = 'browser' "
-            "AND source_address = %s ORDER BY added_at DESC LIMIT 1",
+            "AND source_address = %s AND status <> 'failed' ORDER BY added_at DESC LIMIT 1",
             (owner, address),
         )
 

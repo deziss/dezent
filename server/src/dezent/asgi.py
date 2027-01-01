@@ -71,6 +71,8 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
     watch = Watch(db, keystone, library, settings)
     keystone.services["watch"] = watch  # watch_video finds it through a run's services
     watch_routes(api, watch)
+    if watch.on:
+        keystone.uses.add("computer")  # a person signs in by hand in the browser of `watch`; no agent has one
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
