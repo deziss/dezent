@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     library_quota_gb: float = Field(default=20.0, gt=0)
     """What each person's library may hold, in gigabytes."""
 
+    browser: Literal["", "ready"] = ""
+    """`ready`: a video is watched in a browser that stands ready (compose.browser.yaml), and its recording goes to the
+    library. Empty: off, and nothing of it is loaded (`DEZENT_BROWSER`)."""
+    browsers: int = Field(default=2, ge=1, le=8)
+    """How many browsers watch at once (`DEZENT_BROWSERS`). compose.browser.yaml starts two."""
+
     login: Literal["oidc", "dev"] = "oidc"
     """`dev`: whoever opens the page is the admin. Only on this machine."""
     oidc_issuer: str = ""
@@ -103,6 +109,11 @@ class Settings(BaseSettings):
         """A line of `.env` that is left empty means the usual one."""
         usual: str = cls.model_fields[str(info.field_name)].default
         return given.strip() or usual
+
+    @field_validator("browser", mode="before")
+    @classmethod
+    def _browser(cls, given: object) -> object:
+        return given.strip().lower() if isinstance(given, str) else given
 
     @field_validator("vision_model", "hearing_model", "embedding_model")
     @classmethod

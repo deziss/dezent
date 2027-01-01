@@ -29,6 +29,8 @@ from dezent.routes import people_routes
 from dezent.settings import Settings
 from dezent.signin import sign_in_routes
 from dezent.skills import skill_routes
+from dezent.watch.routes import watch_routes
+from dezent.watch.service import Watch
 from dezent.web import web_routes
 
 log = logging.getLogger("dezent")
@@ -66,6 +68,9 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
     library_routes(api, library)
     sources = Sources(db, keystone, library)
     sources_routes(api, sources)
+    watch = Watch(db, keystone, library, settings)
+    keystone.services["watch"] = watch  # watch_video finds it through a run's services
+    watch_routes(api, watch)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -75,9 +80,11 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
                 await bench.open()
                 await library.open()
                 await sources.open()
+                await watch.open()
                 try:
                     yield
                 finally:
+                    await watch.close()
                     await sources.close()
                     await library.close()
                     await bench.close()

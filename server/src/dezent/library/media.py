@@ -286,6 +286,12 @@ async def frame(path: Path, at: float, out: Path, side: int = SIDE) -> Path:
     return out
 
 
+async def remux(path: Path, out: Path) -> None:
+    """A WebM of a browser's recording, with its pictures and sound copied as they are. What a browser writes has no
+    length, which `check` refuses; the copy says it."""
+    await _run(_args("ffmpeg", "-i", str(path), "-c", "copy", "-f", "webm", str(out)), 120)
+
+
 @dataclass
 class Piece:
     """Sound cut for the model: what starts it, in seconds, and the wave file of it."""
