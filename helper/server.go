@@ -382,7 +382,11 @@ func Handler(svc *Service, key string, allowedHosts []string) http.Handler {
 	})
 	hosts := hostSet(allowedHosts)
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", bearer(key, hostCheck(hosts, len(allowedHosts) > 0, h)))
+	on := len(allowedHosts) > 0
+	mux.Handle("/mcp", bearer(key, hostCheck(hosts, on, h)))
+	// The media routes are plain GETs beside /mcp, with the same key and Host checks.
+	mux.Handle("/media", bearer(key, hostCheck(hosts, on, mediaList(svc))))
+	mux.Handle("/media/file", bearer(key, hostCheck(hosts, on, mediaFile(svc))))
 	return http.MaxBytesHandler(mux, 1<<20)
 }
 
