@@ -13,12 +13,16 @@ import { Starters } from './Starters';
 import { GROUPS, groupOf, groupWord, type Group } from './presets';
 import { NAME } from './draft';
 import { useWho } from './who';
-
 /** The words for each kind, as people read them. */
 export const KIND_WORDS: Record<string, string> = { worker: 'Works alone', orchestrator: 'Leads a team', graph: 'Code graph', remote: 'Elsewhere' };
 /** Where an agent comes from, in a word. */
 export const SOURCE_WORDS: Record<Summary['source'], string> = { files: "From the project's files", edited: 'Changed here', database: 'Made here' };
 
+/** The group of an agent in a word, or nothing when it has none: an agent without a group is not found by any group's word. */
+const groupName = (a: Summary) => {
+  const group = groupOf(a.name, a.labels);
+  return group ? groupWord(group) : '';
+};
 
 export function AgentList() {
   const { data, error } = useSpecList();
@@ -27,8 +31,8 @@ export function AgentList() {
   const [group, setGroup] = useState<Group | 'all'>('all');
   const agents = data?.agents ?? [];
   const find = words.trim().toLowerCase();
-  const inGroup = (a: Summary) => group === 'all' || groupOf(a.name, labelsOf(a)) === group;
-  const shown = agents.filter(a => inGroup(a) && (!find || `${a.label} ${a.name} ${a.description} ${a.kind ?? ''} ${groupWord(groupOf(a.name, labelsOf(a)) ?? 'build')}`.toLowerCase().includes(find)));
+  const inGroup = (a: Summary) => group === 'all' || groupOf(a.name, a.labels) === group;
+  const shown = agents.filter(a => inGroup(a) && (!find || `${a.label} ${a.name} ${a.description} ${a.kind ?? ''} ${groupName(a)}`.toLowerCase().includes(find)));
   return (
     <Page title="Agents" buttons={!adds && data && <Button look="solid" onClick={() => setAdds(true)}><PlusIcon /> New agent</Button>}>
       <p className="max-w-[62ch] text-pretty text-quiet">
@@ -55,14 +59,11 @@ export function AgentList() {
   );
 }
 
-/** The labels of an agent, when the list carries them; the group is read from them. */
-const labelsOf = (a: Summary): unknown => (a as Summary & { labels?: unknown }).labels;
-
 function One({ of: a }: { of: Summary }) {
   const to = useNavigate();
   const who = useWho();
   const problems = a.set_aside.length;
-  const group = groupOf(a.name, labelsOf(a));
+  const group = groupOf(a.name, a.labels);
   return (
     <Row
       icon={<Figure of={a.name} still size={20} />}

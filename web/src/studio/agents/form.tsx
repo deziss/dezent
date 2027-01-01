@@ -29,7 +29,7 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
   const kept = keptFields(doc);
   const members = parts.members.filter(m => m.name !== name);
   // the team's skills come with the parts too; an older server does not say whether they are on, and then they count as on
-  const skills = parts.skills as SkillRow[];
+  const skills = parts.skills;
   const offChosen = skills.filter(s => s.on === false && chosenSkills(doc).includes(s.name)).map(s => s.name);
   return (
     <fieldset disabled={fixed} className="grid min-w-0 gap-0 disabled:opacity-70">
@@ -105,15 +105,7 @@ export function Form({ name, doc, parts, by, set, fixed }: Props) {
 }
 
 /** What a skill is, before it is chosen: where it comes from, and that it is off. */
-const skillSays = (s: SkillRow) => `${s.source === 'shared' ? 'Team skill' : 'From the project’s files'}${s.on === false ? ', off' : ''}. ${s.description}`;
-
-/** A skill as the parts list gives it: from the project's files, or the team's (with whether it is on). */
-interface SkillRow {
-  name: string;
-  description: string;
-  source?: 'files' | 'shared';
-  on?: boolean;
-}
+const skillSays = (s: Parts['skills'][number]) => `${s.source === 'shared' ? 'Team skill' : 'From the project’s files'}${s.on === false ? ', off' : ''}. ${s.description}`;
 
 /** One field: its name, what it is for, the control, and what is wrong with it. */
 function Part({ label, help, by, children }: { label: string; help?: string; by: Problem[]; children: ReactNode }) {

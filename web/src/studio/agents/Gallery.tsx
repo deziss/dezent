@@ -40,7 +40,7 @@ export function Gallery({ listed }: { listed: Listed }) {
   );
 }
 
-type Result = { kind: 'made'; tests: boolean; notAdded: string[] } | { kind: 'failed'; why: string };
+type Result = { kind: 'made'; tests: boolean; notAdded: string[]; switchedOff: string[] } | { kind: 'failed'; why: string };
 
 function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; listed: Listed; starters: StarterSkill[] | null }) {
   const to = useNavigate();
@@ -48,7 +48,7 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
   const going = useRef(false); // a second press while the first runs does nothing
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const fit: Fit = fitOf(p, parts, listed, starters?.map(s => s.name) ?? null);
+  const fit: Fit = fitOf(p, parts, listed, starters);
   const made = fit.made || result?.kind === 'made';
 
   const add = async () => {
@@ -71,7 +71,7 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
         }
       }
       // A name taken meanwhile is somebody else's agent: it is shown as there, and nothing is overwritten.
-      await saveDraft(p.name, presetDoc(p, { app: fit.app, tools: fit.tools, skills }), 0, 'From the ready-made agents');
+      await saveDraft(p.name, presetDoc(p, { app: fit.app, scopes: fit.scopes, tools: fit.tools, skills }), 0, 'From the ready-made agents');
       let tests = true;
       // The tests are added once, as Starters.tsx does; a test suite that is there already is kept.
       const there = await call<{ suites: unknown[] }>(`/tests?agent=${encodeURIComponent(p.name)}`).then(r => r.suites.length, () => -1);
@@ -81,7 +81,8 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
           toast.error(`The agent is made, but not its tests: ${why(e)}`);
         });
       } else if (there < 0) tests = false;
-      setResult({ kind: 'made', tests, notAdded });
+      // a template skill is added switched off: the person fills it in, then switches it on
+      setResult({ kind: 'made', tests, notAdded, switchedOff: fit.template.filter(n => skills.includes(n)) });
       void lists.invalidateQueries();
     } catch (e) {
       if (isTaken(e)) setResult({ kind: 'failed', why: 'Somebody made an agent with this name meanwhile. It is shown as there now.' });
@@ -100,7 +101,7 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
 
   const change = () => {
     // The skills not added yet are left out of the document: the editor only offers the ones the team has.
-    offerSeed(p.name, presetDoc(p, { app: fit.app, tools: fit.tools, skills: fit.have }));
+    offerSeed(p.name, presetDoc(p, { app: fit.app, scopes: fit.scopes, tools: fit.tools, skills: fit.have }));
     if (fit.toAdd.length > 0) toast(`Not added: ${fit.toAdd.join(', ')}. Press Add to add them with the agent.`);
     void to({ to: '/agents/$name', params: { name: p.name } });
   };
@@ -116,10 +117,12 @@ function Line({ of: p, parts, listed, starters }: { of: Preset; parts: Parts; li
         <span className="flex flex-wrap items-center gap-x-2 font-medium">{p.label} <span className="text-[12.5px] font-normal text-quiet">{p.name} · {groupWord(p.group)}</span></span>
         <span className="text-[12.5px] text-pretty text-quiet">{p.description}</span>
         <ul className="grid gap-0.5 text-[12.5px] text-quiet">{getsOf(p, fit).map(line => <li key={line}>{line}</li>)}</ul>
+        <p className="text-[12.5px] text-pretty text-quiet">Examples: {p.examples.map(q => `“${q}”`).join(' ')}</p>
         {result?.kind === 'made' && (
           <span className="text-[12.5px] text-pretty text-quiet" role="status">
             Made.{result.tests ? ' Its tests are under Tests.' : ' Its tests are not added yet.'}
             {result.notAdded.length > 0 && ` Not added: ${result.notAdded.join(', ')}; the skills page is not available.`}
+            {result.switchedOff.length > 0 && ` ${result.switchedOff.join(', ')} is added switched off: fill it in under Skills, then switch it on.`}
           </span>
         )}
         {result?.kind === 'failed' && <span className="text-[12.5px] text-pretty text-bad" role="alert">{result.why}</span>}

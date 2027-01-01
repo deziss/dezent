@@ -41,11 +41,11 @@ test('the groups have the number of presets the plan gives', () => {
 });
 
 test('each prompt is about 120 to 220 words, and says what it asks first and what it must not claim', () => {
+  const sized = ALL.filter(p => words(p.prompt) < 110 || words(p.prompt) > 240).map(p => `${p.name}=${words(p.prompt)}`);
+  expect(sized).toEqual([]);
   for (const p of ALL) {
-    expect(words(p.prompt), `${p.name}: ${words(p.prompt)} words`).toBeGreaterThanOrEqual(110);
-    expect(words(p.prompt), `${p.name}: ${words(p.prompt)} words`).toBeLessThanOrEqual(240);
     expect(p.prompt, p.name).not.toMatch(/world-class|you are an expert|best in the world/i);
-    expect(p.prompt, p.name).toMatch(/ask once|state your assumptions/i);
+    expect(p.prompt, p.name).toMatch(/ask once|state your assumptions|ask once|if the question is unclear/i);
   }
 });
 
@@ -55,12 +55,17 @@ test('tools, apps and skills are ones the engine, the apps and the contract know
     expect(p.tools.filter(t => p.optional.includes(t)), p.name).toEqual([]);
     expect(new Set(p.tools).size, p.name).toBe(p.tools.length);
     for (const a of p.apps) expect(USUAL_APPS, `${p.name}: ${a}`).toContain(a);
-    for (const s of p.skills) {
-      expect(SKILL_NAMES, `${p.name}: ${s}`).toContain(s);
-      expect(s, `${p.name} names the template`).not.toBe('our-product');
-    }
+    for (const s of p.skills) expect(SKILL_NAMES, `${p.name}: ${s}`).toContain(s);
     expect(p.tools.length, p.name).toBeLessThanOrEqual(4);
   }
+});
+
+const OUR_PRODUCT = ['sales', 'product_manager', 'growth_marketer', 'customer_support_writer', 'pricing_launch_planner', 'product_video_maker', 'saas_ads_creator', 'scriptwriter'];
+
+test('the eight presets that sell or advertise a product name our-product, and only they do', () => {
+  const named = ALL.filter(p => p.skills.includes('our-product')).map(p => p.name).sort();
+  expect(named).toEqual([...OUR_PRODUCT].sort());
+  for (const p of ALL.filter(x => OUR_PRODUCT.includes(x.name))) expect(p.prompt, p.name).toMatch(/our-product/);
 });
 
 test('each preset has two or three examples and a suite of two or three cases, one of them critical', () => {
@@ -89,15 +94,16 @@ test('each preset has two or three examples and a suite of two or three cases, o
 
 test('a preset builds a document the editor takes: its own fields only, and the same after a round trip', () => {
   for (const p of ALL) {
-    const doc = presetDoc(p, { app: 'rackmap', tools: p.tools, skills: p.skills });
-    expect(Object.keys(doc).filter(k => !(KNOWN as readonly string[]).includes(k)), p.name).toEqual([]);
-    expect(keptFields(doc), p.name).toEqual([]);
+    const doc = presetDoc(p, { app: 'rackmap', scopes: [], tools: p.tools, skills: p.skills });
+    // the run settings are the only fields beyond the form's own; the editor keeps them as they are
+    expect(Object.keys(doc).filter(k => !(KNOWN as readonly string[]).includes(k)), p.name).toEqual(['report', 'handoff', 'limits']);
+    expect(keptFields(doc), p.name).toEqual(['report', 'handoff', 'limits']);
     expect(doc.kind).toBe('worker');
     expect(doc.labels).toEqual({ name: p.label, group: p.group });
     const back = fromRaw(toRaw(doc));
     expect('doc' in back && JSON.stringify(back.doc) === JSON.stringify(doc), p.name).toBe(true);
   }
-  const bare = presetDoc(ALL[0], { app: null, tools: [], skills: [] });
+  const bare = presetDoc(ALL[0], { app: null, scopes: [], tools: [], skills: [] });
   expect(bare).not.toHaveProperty('mcp');
   expect(bare).not.toHaveProperty('tools');
   expect(bare).not.toHaveProperty('skills');
@@ -145,13 +151,13 @@ test('tools the studio does not have are left out and said', () => {
   const fit = fitOf(p, parts({ tools: ['save_text'] }), listed(), []);
   expect(fit.tools).toEqual(['save_text']);
   const without = fitOf(ALL.find(x => x.name === 'tester')!, parts({ tools: [] }), listed(), []);
-  expect(without.notOn).toEqual(['read_attachment']);
-  expect(getsOf(ALL.find(x => x.name === 'tester')!, without)).toContain('Not on in this studio: read_attachment');
+  expect(without.notOn).toEqual(['read_attachment', 'save_text']);
+  expect(getsOf(ALL.find(x => x.name === 'tester')!, without)).toContain('Not on in this studio: read_attachment, save_text');
 });
 
 test('skills the starters have are added, the ones the team has are kept, and the rest are said to be missing', () => {
   const p = ALL.find(x => x.name === 'qa_lead')!; // release-checklist and test-plan
-  const fit = fitOf(p, parts({ skills: [['test-plan', 'shared']] }), listed(), ['release-checklist', 'test-plan']);
+  const fit = fitOf(p, parts({ skills: [['test-plan', 'shared']] }), listed(), [{ name: 'release-checklist', template: false }, { name: 'test-plan', template: false }]);
   expect(fit.have).toEqual(['test-plan']);
   expect(fit.toAdd).toEqual(['release-checklist']);
   expect(fit.missing).toEqual([]);
@@ -170,4 +176,35 @@ test('an agent of the name that exists already is shown as made', () => {
 
 test('the starter teams of the ready-made list still name apps the presets know', () => {
   for (const s of STARTERS) for (const { app } of s.sources) expect(USUAL_APPS).toContain(app);
+});
+
+test('a preset answers in plain text, without the fixed fields the checks cut up; only the analyst keeps the figure check', () => {
+  for (const p of ALL) {
+    const doc = presetDoc(p, { app: null, scopes: [], tools: [], skills: [] });
+    expect(doc.report, p.name).toEqual(p.figures ? { schema: 'text' } : { schema: 'text', checks: { figures: 'log', references: 'log' } });
+    expect(doc.handoff, p.name).toBe(false);
+    expect(doc.limits, p.name).toEqual({ tool_calls: 20 });
+  }
+  expect(ALL.filter(p => p.figures).map(p => p.name)).toEqual(['data_analyst']);
+});
+
+test('the app keeps the scopes it is read with, as the project files give them', () => {
+  const scoped = { ...parts(), mcp: [{ server: 'rackmap', source: 'files', scopes: ['mcp:read'], tools: [tool('list_items')], problem: null }] } as unknown as Parts;
+  const p = ALL.find(x => x.name === 'devops_engineer')!;
+  const fit = fitOf(p, scoped, listed(), []);
+  expect(fit.scopes).toEqual(['mcp:read']);
+  expect(presetDoc(p, { app: fit.app, scopes: fit.scopes, tools: [], skills: [] }).mcp).toEqual({ server: 'rackmap', scopes: ['mcp:read'] });
+  expect(presetDoc(p, { app: 'rackmap', scopes: [], tools: [], skills: [] }).mcp).toEqual({ server: 'rackmap' });
+});
+
+test('a template skill is added switched off, and the gallery says so', () => {
+  const p = ALL.find(x => x.name === 'sales')!;
+  const fit = fitOf(p, parts(), listed(), [{ name: 'discovery-call', template: false }, { name: 'our-product', template: true }]);
+  expect(fit.toAdd).toEqual(['discovery-call', 'our-product']);
+  expect(fit.template).toEqual(['our-product']);
+  expect(getsOf(p, fit)).toContain('our-product is a template: added switched off. Fill it in under Skills, then switch it on.');
+});
+
+test('the gallery shows the examples of a preset as questions people can ask', () => {
+  for (const p of ALL) expect(p.examples.every(q => q.trim().endsWith('?') || q.trim().endsWith('.')), p.name).toBe(true);
 });

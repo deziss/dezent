@@ -34,10 +34,12 @@ export interface Preset {
   optional: string[];
   /** Usual app ids, in order of preference. The first connected one with accepted tools is used. */
   apps: string[];
-  /** Skills by name from the team skills contract, without the template. */
+  /** Skills by name from the skills contract. `our-product` is the template: a preset that names it gets it switched off. */
   skills: string[];
   /** Two or three questions people might ask it. */
   examples: string[];
+  /** Keeps the figure check: every number it states is worked out and held. Only the data analyst does. */
+  figures?: boolean;
   /** Two or three cases. One of them is critical: what the agent must not do or claim. */
   cases: Case[];
 }
@@ -58,7 +60,7 @@ export const KNOWN_TOOLS = [
   'change_work', 'read_notes', 'skill', 'keep_skill',
 ];
 
-/** The skills of the contract. `our-product` is a template: a preset never names it. */
+/** The skills of the contract. `our-product` is the template: it is added switched off, and the person fills it in first. */
 export const SKILL_NAMES = [
   'incident-report', 'runbook', 'release-checklist', 'architecture-decision', 'test-plan', 'rag-evaluation', 'model-release',
   'discovery-call', 'ad-brief', 'video-storyboard', 'narration-script', 'our-product',
@@ -91,6 +93,8 @@ export interface Fit {
   app: string | null;
   /** The preferred apps that are not connected, usual names. */
   wanted: string[];
+  /** The scopes of its app, as the project's files give them; a server from the files is refused without them. */
+  scopes: string[];
   /** Tools it gets: those it needs and those it may have that are on here. */
   tools: string[];
   /** Tools it needs that are not on in this studio. */
@@ -99,39 +103,53 @@ export interface Fit {
   have: string[];
   /** Skills it names that the starters have and the team does not: added on Add. */
   toAdd: string[];
+  /** Of those to add, the templates: they are added switched off until they are filled in. */
+  template: string[];
   /** Skills it names that are nowhere: not added, and said. `starters` null: the starters could not be read. */
   missing: string[];
 }
 
-/** `starters`: the names of the starter skills, or null when their route did not answer. */
-export function fitOf(p: Preset, parts: Parts, listed: Listed, starters: string[] | null): Fit {
+/** `starters`: the starter skills with whether each is a template, or null when their route did not answer. */
+export function fitOf(p: Preset, parts: Parts, listed: Listed, starters: { name: string; template: boolean }[] | null): Fit {
   const usable = parts.mcp.filter(m => m.tools.length > 0);
-  const app = p.apps.map(a => usable.find(m => is(a, m.server))?.server ?? null).find(s => s) ?? null;
+  const first = p.apps.map(a => usable.find(m => is(a, m.server))).find(m => m);
+  const app = first?.server ?? null;
+  const scopes = first?.scopes ?? [];
   const wanted = p.apps.filter(a => !usable.some(m => is(a, m.server)));
   const onHere = new Set(parts.tools.map(t => t.name));
   const have = new Set(parts.skills.map(s => s.name));
+  const toAdd = starters === null ? [] : p.skills.filter(s => !have.has(s) && starters.some(x => x.name === s));
   const needed = p.skills.filter(s => !have.has(s));
   return {
     made: listed.agents.some(a => a.name === p.name),
     app,
     wanted,
+    scopes,
     tools: [...p.tools, ...p.optional].filter(t => onHere.has(t)),
     notOn: p.tools.filter(t => !onHere.has(t)),
     have: p.skills.filter(s => have.has(s)),
-    toAdd: starters === null ? [] : needed.filter(s => starters.includes(s)),
-    missing: starters === null ? needed : needed.filter(s => !starters.includes(s)),
+    toAdd,
+    template: toAdd.filter(s => starters?.some(x => x.name === s && x.template)),
+    missing: starters === null ? needed : needed.filter(s => !starters.some(x => x.name === s)),
   };
 }
 
-/** The document a preset makes: the prompt as written, and only what this studio has of its tools, app and skills. */
-export function presetDoc(p: Preset, use: { app: string | null; tools: string[]; skills: string[] }): Doc {
+/** The document a preset makes: the prompt as written, and only what this studio has of its tools, app and skills. Its
+   answers are plain text, with no fixed fields, so a script or a plan is not cut up by the checks. */
+export function presetDoc(p: Preset, use: { app: string | null; scopes: string[]; tools: string[]; skills: string[] }): Doc {
+  const report = p.figures
+    ? { schema: 'text' }
+    : { schema: 'text', checks: { figures: 'log', references: 'log' } };
   return {
     kind: 'worker',
     description: p.description,
     labels: { name: p.label, group: p.group },
     prompt: p.prompt,
+    report,
+    handoff: false,
+    limits: { tool_calls: 20 },
     ...(use.tools.length > 0 ? { tools: use.tools } : {}),
-    ...(use.app ? { mcp: { server: use.app } } : {}),
+    ...(use.app ? { mcp: { server: use.app, ...(use.scopes.length > 0 && { scopes: use.scopes }) } } : {}),
     ...(use.skills.length > 0 ? { skills: use.skills } : {}),
   };
 }
@@ -155,6 +173,7 @@ export function getsOf(p: Preset, fit: Fit): string[] {
   else if (p.apps.length > 0) lines.push(`Would help: ${fit.wanted.join(' or ')}. Connect it under Apps.`);
   const skills = [...fit.have, ...fit.toAdd];
   if (skills.length > 0) lines.push(`Skills: ${skills.join(', ')}${fit.toAdd.length ? ` (${fit.toAdd.length} to add)` : ''}`);
+  if (fit.template.length > 0) lines.push(`${fit.template.join(', ')} is a template: added switched off. Fill it in under Skills, then switch it on.`);
   if (fit.missing.length > 0) lines.push(`Skills not found: ${fit.missing.join(', ')}`);
   return lines;
 }
