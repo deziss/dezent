@@ -20,6 +20,8 @@ const put = (ask: Omit<Asked, 'answer'>) => new Promise<string | null>(answer =>
 export const askFor = async (title: string, value = '', yes = 'Save') => (await put({ title, value, yes }))?.trim() || null;
 /** Whether something may go for good. */
 export const sure = async (title: string, say: string, yes = 'Delete') => (await put({ title, say, yes, bad: true })) !== null;
+/** Whether to go on with something that is not gone for good: the same window, with a plain button. */
+export const check = async (title: string, say: string, yes = 'Continue') => (await put({ title, say, yes })) !== null;
 
 /** Stands once in the page. */
 export function Asks() {
