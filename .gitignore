@@ -28,3 +28,7 @@ test-results/
 .DS_Store
 .idea/
 .vscode/
+
+# dezent-files build output
+helper/dezent-files
+helper/dezent-files.exe

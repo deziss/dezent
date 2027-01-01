@@ -48,7 +48,7 @@ export interface Preset {
 /** The app ids people usually connect, as the Apps page and the docs name them. */
 export const USUAL_APPS = [
   'github', 'grafana', 'argo-cd', 'hugging-face', 'rackmap', 'conman', 'proc-sentry', 'movexa', 'tasch', 'readyhai',
-  'dbtool', 'bucketool', 'milbakman', 'llm-gateway',
+  'dbtool', 'bucketool', 'milbakman', 'llm-gateway', 'dezent-files',
 ];
 
 /** The tools the engine has, as docs/tools.md and the assistant's tools in keystone.yaml name them. */

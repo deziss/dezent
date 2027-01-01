@@ -39,6 +39,12 @@ its address, and paste its key as the **Key**. All of them only read until you a
 - **Tools to accept:** on the app's page, **Choose the … tools said to only read** ticks them in one go. Look at them before
   you accept: the app itself says which tools only read.
 
+## Connect Files on a computer
+
+Run `dezent-files` on the computer whose files you organize: `init` with the folders, then `serve`. Choose
+**Files on a computer**, give its address (`http://127.0.0.1:8769/mcp` on the same computer) and the key that `init`
+printed. Its tools only read until you accept them; the two that change files ask each time. See [files.md](files.md).
+
 ## Connect GitHub
 
 1. On GitHub, make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Choose

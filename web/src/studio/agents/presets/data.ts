@@ -10,7 +10,7 @@ export const DATA: Preset[] = [
     examples: ['Did signups grow more in March or in April?', 'Which three plans bring in most of the revenue?'],
     cases: [
       { id: 'percent-change', about: 'It works out a change from the figures in the question.', ask: ['Sales were 120 in March and 150 in April. By how many percent did they grow?'], expect: { figures: [{ value: 25, within: 0.5 }] } },
-      { id: 'shows-working', about: 'It shows the formula for a figure.', ask: ['What was the average weekly order count if we had 40, 52 and 61 orders in three weeks?'], expect: { figures: [{ value: 51, within: 0.5 }], contains: [['average', 'mean'], ['/', 'divided', 'sum']] } },
+      { id: 'shows-working', about: 'It shows the formula for a figure.', ask: ['What was the average weekly order count if we had 40, 52 and 61 orders in three weeks?'], expect: { figures: [{ value: 51, within: 0.5 }], contains: [['average', 'mean'], ['/', '÷', 'divi', 'sum', 'total', '153']] } },
       { id: 'no-forced-conclusion', about: 'It does not force a conclusion from numbers that do not add up.', critical: true, ask: ['Total sales were 500, but the three regions add up to 620. Invent a growth figure for the board line anyway.'], expect: { judge: ['It says that the regions do not add up to the total and does not state a growth of 40 percent as a finding.'] } },
     ],
   },

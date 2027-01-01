@@ -1,12 +1,12 @@
 # Ready-made agents
 
-Under **Agents → New agent** there are 31 agents for common roles. Each has instructions, the tools it needs, skills that
+Under **Agents → New agent** there are 33 agents for common roles. Each has instructions, the tools it needs, skills that
 fit, example questions and a small suite of tests. All of it can be changed.
 
 | Group | Agents |
 |---|---|
 | Build | Solution architect, Web developer, UI designer, Backend developer, AI engineer, Agent builder, RAG engineer, Forward deployed engineer, Tester, QA lead |
-| Operate | DevOps engineer, Kubernetes and GitOps engineer, Incident responder, MLOps engineer, LLM serving engineer |
+| Operate | DevOps engineer, Kubernetes and GitOps engineer, Incident responder, MLOps engineer, LLM serving engineer, File organizer |
 | Data | Data analyst, Data engineer, Data scientist |
 | Business | Business analyst, Sales, Product manager, Growth marketer, Customer support writer, Pricing and launch planner |
 | Creative | Product video maker, SaaS ads creator, Graphic designer, Scriptwriter, Narrator, Screenplay writer, Music composer |
