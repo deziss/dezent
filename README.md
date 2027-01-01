@@ -15,6 +15,7 @@ they did and what it cost.
 | Tests | Saved questions, run against a draft or an earlier version; if you want, one must pass them to be saved ([more](docs/tests.md)) |
 | Skills | Ways of working that agents follow: team and your own, ready-made ones, and import with a check first ([more](docs/skills.md)) |
 | Search | Optional web search for the assistant, with SearXNG you run yourself ([more](docs/search.md)) |
+| Files | Files on your own Linux or Windows computer: find, organize, trash and undo, in folders you choose ([more](docs/files.md)) |
 | Media | Optional pictures, video, voices and music, after your yes each time; not tried on a real service yet ([more](docs/media.md)) |
 
 It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Python library for teams of agents.
