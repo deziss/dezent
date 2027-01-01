@@ -91,8 +91,7 @@ off by default. Without the switch nothing is listed or sent.
 - **Stops.** A computer that is off or not reachable is tried again later and says so quietly. A full library switches
   the source off with the reason. A key the computer refuses, or a folder whose switch was turned off, is said in
   the source's problem, and the source stays on until it is fixed.
-- **Not yet.** Files that are moved into a folder with an old modification time are not seen, since the computer lists
-  by modification time. A folder that is looked at for the first time is read from its start, which can take long.
+- A file that is moved into the folder is taken too, whatever its date. One that changes is taken again as a new item.
 
 ## The API, under `/api/library`
 

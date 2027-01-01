@@ -44,9 +44,12 @@ class Computer:
     def __init__(self) -> None:
         self.files: dict[str, tuple[bytes, int]] = {}
         self.switch = {"pics": True, "other": False}
+        self.broken: set[str] = set()
+        """Files the computer can't read for now."""
 
-    def put(self, path: str, data: bytes) -> None:
-        self.files[path] = (data, BASE_NS + len(self.files) + 1)  # the later a file came, the later its time
+    def put(self, path: str, data: bytes, age: int = 0) -> None:
+        """`age`: how much older than the folder's others its time is, as of a file that was moved there."""
+        self.files[path] = (data, BASE_NS + len(self.files) + 1 - age)
 
     def app(self) -> FastAPI:
         app = FastAPI()
@@ -74,6 +77,8 @@ class Computer:
         @app.get("/media/file")
         async def file(path: str) -> Response:
             found = self.files.get(path)
+            if path in self.broken:
+                return Response("the file could not be read", status_code=500)
             if found is None or not self.switch.get(path.split("/", 1)[0], False):
                 return Response("not found", status_code=404)
             return Response(content=found[0], media_type="image/jpeg")
@@ -219,3 +224,23 @@ async def test_the_switch_can_be_turned_off_and_a_removed_source_keeps_its_items
         items = (await client.get(f"{API}/items")).json()["items"]
         assert [i["source_address"] for i in items] == ["dezent-files: pics/a.jpg"]  # the item stays
         assert (await client.delete(f"{SOURCES}/{added['id']}")).status_code == 404
+
+
+async def test_a_file_moved_in_with_an_old_date_is_taken_and_an_unreadable_one_holds_nothing_up(
+    database_url: str,  # noqa: F811 - the library tests' fixture, one database per test
+    provider: Any,
+    tmp_path: Path,
+    computer: Computer,
+) -> None:
+    async with library_app(database_url, provider, tmp_path, Gateway()) as (app, client):
+        _connect(app)
+        computer.put("pics/a.jpg", _picture(tmp_path / "a.jpg", "green"))
+        computer.broken.add("pics/a.jpg")
+        computer.put("pics/b.jpg", _picture(tmp_path / "b.jpg", "yellow"))
+        source = (await client.post(SOURCES, json={"app": APP, "folder": "pics", "on": True})).json()["id"]
+        await _until(lambda: client.get(SOURCES), lambda r: _source(r.json())["counts"]["taken"] == 1)
+        computer.broken.clear()
+        computer.put("pics/old.jpg", _picture(tmp_path / "old.jpg", "blue"), age=1_000_000)
+        await client.post(f"{SOURCES}/{source}/look")
+        found = await _until(lambda: client.get(SOURCES), lambda r: _source(r.json())["counts"]["taken"] == 3)
+        assert _source(found.json())["counts"]["refused"] == 0

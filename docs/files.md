@@ -117,9 +117,7 @@ a refusal that says how to turn it on. The first bytes of a file are checked, no
 
 These reads are not written to the journal, and nothing is kept on the computer for them.
 
-Limits: a folder with more than 200 000 entries is refused for the listing, not listed in part. A file moved into
-a folder with an old modification time is found only if it is newer than the last one taken; touch it to make it
-count (`touch` it sets the time to now, and it is then listed once it has settled).
+Limits: a folder with more than 200 000 entries is refused for the listing, not listed in part.
 
 ## Undo, trash, and what is kept
 

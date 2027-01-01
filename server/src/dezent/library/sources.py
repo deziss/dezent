@@ -1,10 +1,10 @@
 """Pictures and videos from folders on a computer, into the library.
 
 A person connects the Files app (`dezent-files`, docs/files.md) and chooses a folder that the computer has switched on
-for pictures and videos. A worker looks at each source that is on every five minutes: it asks the computer for what came
-since the source's cursor, and takes each file through `Library.save`, one after another. The cursor moves after each
-file, so a restart goes on where it stopped and takes nothing twice. Each source belongs to one person, and its items go
-to that person's library only.
+for pictures and videos. A worker looks at each source that is on every five minutes: it asks the computer for its list,
+and takes each file it has not seen yet through `Library.save`, one after another. What it has seen is noted after each
+file, so a restart goes on where it stopped and takes nothing twice. It doesn't go by dates: a file that is moved into
+the folder keeps its old one. Each source belongs to one person, and its items go to that person's library only.
 
 The address and the key are the connected app's, as the engine keeps them; they are never sent to a browser or written
 to a log, and the calls go through keystone's guarded client, which does not follow redirects."""
@@ -44,7 +44,6 @@ LOOK_S = 300.0
 """Between two looks of one source."""
 IDLE_S = 30.0
 """How long the worker waits when nothing is due; a source put on or looked at is taken within this."""
-"""A look that no file has renewed for ten minutes belongs to a server that stopped: another one takes it over."""
 PAGE = 200
 CAP = 10_000
 """Files counted for an estimate; past this the estimate says it is capped."""
@@ -77,6 +76,10 @@ class Answered(Exception):
     def __init__(self, status: int, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+class Later(Exception):
+    """A file that can't be given now (still being written, or unreadable for the moment): the next look asks again."""
 
 
 class _Gone(Exception):
@@ -133,6 +136,11 @@ def _answer(resp: httpx.Response) -> None:
     raise SourceStop(NOT_REACHABLE)
 
 
+def _mark(item: Mapping[str, Any]) -> str:
+    """What a file looked like when it was taken: another size or time makes it a new one."""
+    return f"{item['size']} {item['modified']}"
+
+
 def _kind(name: str) -> Literal["picture", "video"] | None:
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     return "picture" if ext in PICTURES else "video" if ext in VIDEOS else None
@@ -183,12 +191,13 @@ class Sources:
     async def _work(self) -> None:
         while True:
             try:
+                # Not renewed for half an hour (a big video over a slow line): of a server that stopped.
                 row = await self.db.row(
                     "UPDATE dezent.library_sources SET claimed_at = now() WHERE id = ("
                     " SELECT id FROM dezent.library_sources WHERE switched_on AND due_at <= now()"
-                    " AND (claimed_at IS NULL OR claimed_at < now() - interval '10 minutes')"
+                    " AND (claimed_at IS NULL OR claimed_at < now() - interval '30 minutes')"
                     " ORDER BY due_at LIMIT 1 FOR UPDATE SKIP LOCKED)"
-                    " RETURNING id, owner, app, folder, look_cursor, counts"
+                    " RETURNING id, owner, app, folder, counts"
                 )
             except Exception:
                 log.exception("the sources could not be read")
@@ -225,12 +234,18 @@ class Sources:
         if cfg is None:
             raise SourceStop(NOT_CONNECTED)
         counts = dict(row["counts"] or {})
-        cursor = row["look_cursor"]
+        known = {
+            r["path"]: r["mark"]
+            for r in await self.db.rows("SELECT path, mark FROM dezent.library_seen WHERE source = %s", (row["id"],))
+        }
+        cursor = ""
         async with self._client(cfg.headers) as http:
             while True:
                 page = await self._page(http, cfg.url, row["folder"], cursor)
                 for item in page["items"]:
-                    await self._take(row, http, cfg.url, item, counts)
+                    if known.get(item["path"]) != _mark(item):
+                        with contextlib.suppress(Later):
+                            await self._take(row, http, cfg.url, item, counts)
                     cursor = item["cursor"]
                 if not page["more"] or not page["items"]:
                     return
@@ -281,12 +296,14 @@ class Sources:
         counts[outcome] = int(counts.get(outcome, 0)) + 1
         if reason is not None:
             counts["last_refused"] = f"{path}: {reason}"[:400]
-        # The cursor moves with the counts, in one statement, and only while the source is still on: a refused or
-        # taken file is never asked for again, and a restart goes on from here.
+        # Noted with the counts, in one statement, and only while the source is still on: a file that was refused or
+        # taken is not asked for again unless it changes, and a restart goes on from here.
         kept = await self.db.row(
-            "UPDATE dezent.library_sources SET look_cursor = %s, counts = %s, claimed_at = now()"
-            " WHERE id = %s AND switched_on RETURNING id",
-            (item["cursor"], Jsonb(counts), row["id"]),
+            "WITH one AS (UPDATE dezent.library_sources SET counts = %s, claimed_at = now()"
+            " WHERE id = %s AND switched_on RETURNING id)"
+            " INSERT INTO dezent.library_seen (source, path, mark) SELECT id, %s, %s FROM one"
+            " ON CONFLICT (source, path) DO UPDATE SET mark = EXCLUDED.mark RETURNING source",
+            (Jsonb(counts), row["id"], path, _mark(item)),
         )
         if kept is None:
             raise _Gone()
@@ -297,10 +314,8 @@ class Sources:
                 body = (await resp.aread()).decode("utf-8", "replace").strip()[:200]
                 if resp.status_code in (401, 403):
                     _answer(resp)
-                if resp.status_code >= 500:
-                    raise SourceStop(NOT_REACHABLE)
-                if resp.status_code == 409:  # still being written: the same file is asked for again, later
-                    raise SourceStop(None)
+                if resp.status_code == 409 or resp.status_code >= 500:  # the files after it are taken all the same
+                    raise Later()
                 raise Answered(resp.status_code, body or "the computer refused this file")
             async for chunk in resp.aiter_bytes(64 * 1024):
                 yield chunk

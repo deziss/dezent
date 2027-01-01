@@ -4,7 +4,6 @@ CREATE TABLE dezent.library_sources (
     app          text NOT NULL,
     folder       text NOT NULL,
     switched_on  boolean NOT NULL DEFAULT false,
-    look_cursor  text NOT NULL DEFAULT '',
     due_at       timestamptz NOT NULL DEFAULT now(),
     claimed_at   timestamptz,
     last_looked_at timestamptz,
@@ -12,5 +11,11 @@ CREATE TABLE dezent.library_sources (
     counts       jsonb NOT NULL DEFAULT '{"taken": 0, "already": 0, "refused": 0}'::jsonb,
     added_at     timestamptz NOT NULL DEFAULT now(),
     UNIQUE (owner, app, folder)
+);
+CREATE TABLE dezent.library_seen (
+    source uuid NOT NULL REFERENCES dezent.library_sources (id) ON DELETE CASCADE,
+    path   text NOT NULL,
+    mark   text NOT NULL,
+    PRIMARY KEY (source, path)
 );
 CREATE INDEX library_sources_due ON dezent.library_sources (switched_on, due_at);
