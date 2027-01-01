@@ -73,6 +73,30 @@ jobs:
       - name: Build the image and start it both ways
         run: ./deploy/smoke.sh
 
+  helper:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: helper
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/go.mod
+          cache-dependency-path: helper/go.sum
+      - run: go vet ./...
+      - name: Test on Linux, with the race detector
+        if: runner.os == 'Linux'
+        run: go test -race -count=1 ./...
+      - name: Test on Windows
+        if: runner.os == 'Windows'
+        run: go test -count=1 ./...
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
