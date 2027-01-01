@@ -13,6 +13,7 @@ import { PATHS } from '@/lib/nav';
 import { check } from '@/ui/ask';
 import { Button, Empty, Field, Icon, Large, Lines, Menu, Page, Pills, Row, Search, Select, Sure } from '@/ui';
 import { useBlob } from './preview';
+import { FromComputer } from './media-sources';
 
 const TONE = { ok: 'text-ink', busy: 'text-accent', warn: 'text-ink', bad: 'text-bad', quiet: 'text-quiet' } as const;
 const FOLDER = { webkitdirectory: '' } as Record<string, string>;
@@ -131,6 +132,7 @@ export function Media() {
     >
       {first && <Notices models={first.models} bytes={first.bytes} most={first.most_bytes} counts={first.counts} />}
       <Drop add={files => void add(files)} />
+      <FromComputer />
       {uploads.length > 0 && <Queue list={uploads} />}
       <Filters query={query} move={move} tags={tags} />
 
