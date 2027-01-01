@@ -55,6 +55,20 @@ class Settings(BaseSettings):
     speech_model: str = "tts-1"
     speech_voice: str = "alloy"
 
+    model_base_url: str = "http://localhost:6130/v1"
+    """The address of the model server the agents use (`DEZENT_MODEL_BASE_URL`, read by keystone's `main` model too)."""
+    model_api_key: SecretStr = SecretStr("none")
+    model_rpm: int | None = Field(default=None, gt=0)
+    """Requests a minute the key may send (`DEZENT_MODEL_RPM`): the library shares it with the agents."""
+    vision_model: str = ""
+    """Reads pictures and video frames (`DEZENT_VISION_MODEL`); empty: the main model."""
+    hearing_model: str = ""
+    """Reads the sound of a video with Qwen3-ASR (`DEZENT_HEARING_MODEL`); empty: the sound is not read."""
+    embedding_model: str = ""
+    """Makes the vectors of the library's search (`DEZENT_EMBEDDING_MODEL`); empty: search by words only."""
+    library_quota_gb: float = Field(default=20.0, gt=0)
+    """What each person's library may hold, in gigabytes."""
+
     login: Literal["oidc", "dev"] = "oidc"
     """`dev`: whoever opens the page is the admin. Only on this machine."""
     oidc_issuer: str = ""
@@ -90,6 +104,16 @@ class Settings(BaseSettings):
         usual: str = cls.model_fields[str(info.field_name)].default
         return given.strip() or usual
 
+    @field_validator("vision_model", "hearing_model", "embedding_model")
+    @classmethod
+    def _model_name(cls, given: str) -> str:
+        return given.strip()
+
+    @field_validator("model_base_url")
+    @classmethod
+    def _model_address(cls, url: str) -> str:
+        return url.strip().rstrip("/")
+
     @field_validator("fal_key", "speech_key")
     @classmethod
     def _key(cls, key: SecretStr) -> SecretStr:
@@ -114,6 +138,8 @@ class Settings(BaseSettings):
             raise ValueError("DEZENT_URL must be an origin, such as https://dezent.example.org")
         if self.search_url and urlsplit(self.search_url).scheme not in ("http", "https"):
             raise ValueError("DEZENT_SEARCH_URL must be the address of a SearXNG, such as http://searxng:8080")
+        if urlsplit(self.model_base_url).scheme not in ("http", "https"):
+            raise ValueError("DEZENT_MODEL_BASE_URL must be the address of a model server, such as http://gateway:6130/v1")
         if self.speech_url and urlsplit(self.speech_url).scheme not in ("http", "https"):
             raise ValueError("DEZENT_SPEECH_URL must be the address of a speech server, such as http://gateway:6130/v1")
         if self.login == "dev":

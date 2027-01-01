@@ -1,0 +1,338 @@
+"""What a file is and what is in it, read with ffmpeg and ffprobe: pictures (upright, cut into parts when they are long),
+the frames of a video (at each change of scene and at least every ten seconds, near-equal ones left out) and its sound
+(mono 16 kHz pieces of up to 30 seconds, cut at quiet places, silent ones left out).
+
+ffmpeg runs as a child process without a shell, with no stdin, a low priority, two threads, a memory and a time limit,
+and only ever on a file this server named itself. A file is trusted by what it is (its first bytes, then ffprobe), never
+by its name: a playlist or a text file that poses as a video is refused before any tool reads it."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import os
+import resource
+import shutil
+import wave
+from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+
+from keystone.core.errors import KeystoneError
+
+Kind = Literal["picture", "video"]
+PICTURE_BYTES = 30 * 1024 * 1024
+VIDEO_BYTES = 500 * 1024 * 1024
+PIXELS = 50_000_000
+SECONDS = 30 * 60
+SIDE = 2048
+"""The longest side of a picture that goes to the model, in pixels."""
+PART_RATIO = 3
+"""A picture this many times as high as wide is cut into parts; the parts overlap a little."""
+PARTS = 12
+FRAMES = 60
+EVERY_S = 10.0
+SAMPLE_FPS = 2
+GRID = (32, 18)
+"""Each sample of a video is this small, in grey: enough to see a change of scene and to make a hash from."""
+CHANGE = 18.0
+"""A mean difference of this many grey levels (of 255) between two samples is a change of scene."""
+NEAR = 5
+"""Hash bits that may differ for two frames to count as equal."""
+PIECE_S = 30.0
+CUT_S = 25.0
+"""A piece of sound is cut at a quiet place from this long."""
+WINDOW_S = 0.1
+SILENT = 200.0
+"""A window of sound whose loudness is below this (of 32767) is silence."""
+RATE = 16_000
+NICE = 10
+MEMORY = 2 * 1024 * 1024 * 1024
+MAGIC_PICTURE = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
+MAGIC_VIDEO_BRANDS = frozenset({b"ftyp"})
+WEBM = b"\x1a\x45\xdf\xa3"
+
+
+class MediaError(KeystoneError):
+    """A file that can't be read. `reason` says why, in a line a person can act on."""
+
+    code = "library.media"
+
+
+def kind_of(head: bytes) -> Kind | None:
+    """From the first bytes only: JPEG, PNG, WebP, or an MP4/MOV/WebM container."""
+    if head.startswith(MAGIC_PICTURE) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
+        return "picture"
+    if head[4:8] == b"ftyp" or head.startswith(WEBM):
+        return "video"
+    return None
+
+
+def _tool(name: str) -> str:
+    return shutil.which(name) or name
+
+
+def _limits() -> None:
+    """Runs in the child: a lower priority and a memory limit, before ffmpeg starts."""
+    os.nice(NICE)
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY, MEMORY))
+
+
+def _args(tool: str, *args: str) -> list[str]:
+    head = ["-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file"]
+    if tool == "ffmpeg":
+        return [_tool("ffmpeg"), *head, "-threads", "2", *args]
+    return [_tool("ffprobe"), "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", *args]
+
+
+async def _run(cmd: list[str], seconds: float, *, stdin: bytes | None = None) -> bytes:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd, stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, preexec_fn=_limits)
+    except FileNotFoundError as exc:
+        raise MediaError("ffmpeg is not installed", fix="install ffmpeg (the Dockerfile does)") from exc
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(stdin), seconds)
+    except TimeoutError as exc:
+        proc.kill()
+        await proc.wait()
+        raise MediaError("reading the file took too long") from exc
+    if proc.returncode != 0:
+        said = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["no reason given"]
+        raise MediaError(f"ffmpeg could not read the file: {said[0][:200]}")
+    return out
+
+
+@dataclass
+class Probe:
+    format_name: str
+    seconds: float | None
+    video: dict[str, Any] | None
+    has_sound: bool
+
+
+async def probe(path: Path) -> Probe:
+    raw = await _run(_args("ffprobe", "-print_format", "json", "-show_format", "-show_streams", str(path)), 30)
+    data = json.loads(raw or b"{}")
+    streams = data.get("streams", [])
+    video = next((s for s in streams if s.get("codec_type") == "video"), None)
+    sound = any(s.get("codec_type") == "audio" for s in streams)
+    duration = data.get("format", {}).get("duration")
+    return Probe(str(data.get("format", {}).get("format_name", "")),
+                 float(duration) if duration not in (None, "N/A") else None, video, sound)
+
+
+def check(found: Probe, kind: Kind) -> tuple[int, int, float | None]:
+    """What the file is, checked: its size in pixels and length. Refused when it is not what its bytes said."""
+    if found.video is None:
+        raise MediaError("the file holds no picture: it is not read")
+    width, height = int(found.video.get("width") or 0), int(found.video.get("height") or 0)
+    if width <= 0 or height <= 0:
+        raise MediaError("the file's size is not known")
+    if kind == "picture":
+        if found.video.get("codec_name") not in ("mjpeg", "png", "webp"):
+            raise MediaError("the picture's format is not JPEG, PNG or WebP")
+        if width * height > PIXELS:
+            raise MediaError(f"the picture has {width * height // 1_000_000} million pixels; the limit is 50 million")
+        return width, height, None
+    if not found.seconds or found.seconds <= 0:
+        raise MediaError("the video has no length")
+    if found.seconds > SECONDS:
+        raise MediaError("the video is longer than 30 minutes")
+    return width, height, found.seconds
+
+
+def _size(width: int, height: int) -> tuple[int, int]:
+    """The picture as it goes to the model: its long side at most SIDE, both sides even."""
+    scale = min(1.0, SIDE / max(width, height))
+    return max(2, round(width * scale) // 2 * 2), max(2, round(height * scale) // 2 * 2)
+
+
+async def picture_parts(path: Path, work: Path, width: int, height: int) -> tuple[list[Path], bool]:
+    """The picture upright, without its metadata, at most SIDE long; a very tall one cut into overlapping parts. The
+    second value says whether there were more parts than PARTS."""
+    work.mkdir(parents=True, exist_ok=True)
+    w, h = _size(width, height)
+    whole = work / "whole.jpg"
+    await _run(_args("ffmpeg", "-i", str(path), "-map_metadata", "-1", "-an", "-frames:v", "1",
+                     "-vf", f"scale={w}:{h}", "-q:v", "3", str(whole)), 120)
+    if h <= PART_RATIO * w:
+        return [whole], False
+    part = 2 * w
+    step = int(part * 0.85)
+    starts = list(range(0, max(1, h - part), step))
+    starts.append(h - part)
+    starts = sorted(set(starts))
+    more = len(starts) > PARTS
+    out: list[Path] = []
+    for i, top in enumerate(starts[:PARTS]):
+        piece = work / f"part-{i:02d}.jpg"
+        await _run(_args("ffmpeg", "-i", str(whole), "-map_metadata", "-1", "-frames:v", "1",
+                         "-vf", f"crop={w}:{part}:0:{top}", "-q:v", "3", str(piece)), 60)
+        out.append(piece)
+    return out, more
+
+
+SAMPLE_BYTES = GRID[0] * GRID[1]
+
+
+async def samples(path: Path, seconds: float) -> list[bytes]:
+    """Every sample of the video: a small grey picture each half second, in order."""
+    raw = await _run(_args("ffmpeg", "-i", str(path), "-map", "0:v:0", "-an", "-vf",
+                           f"fps={SAMPLE_FPS},scale={GRID[0]}:{GRID[1]}:flags=area,format=gray",
+                           "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"), 120 + seconds * 2)
+    return [raw[i:i + SAMPLE_BYTES] for i in range(0, len(raw) - SAMPLE_BYTES + 1, SAMPLE_BYTES)]
+
+
+def _hash(sample: bytes) -> int:
+    """A difference hash of 64 bits, from nine columns and eight rows of the sample."""
+    cols = [round(i * (GRID[0] - 1) / 8) for i in range(9)]
+    rows = [round(j * (GRID[1] - 1) / 7) for j in range(8)]
+    bits = 0
+    for y in rows:
+        for x in range(8):
+            bits = (bits << 1) | (sample[y * GRID[0] + cols[x]] > sample[y * GRID[0] + cols[x + 1]])
+    return bits
+
+
+def _differs(a: bytes, b: bytes) -> float:
+    return float(np.abs(np.frombuffer(a, np.uint8).astype(np.int16) - np.frombuffer(b, np.uint8)).mean())
+
+
+def pick_frames(found: Sequence[bytes]) -> list[float]:
+    """The moments, in seconds, of the frames to read: each change of scene, and one at least every EVERY_S seconds;
+    a frame near-equal to the one kept before it is left out; at most FRAMES, spread evenly when there are more."""
+    if not found:
+        return []
+    candidates = {0}
+    candidates.update(i for i in range(1, len(found)) if _differs(found[i], found[i - 1]) > CHANGE)
+    step = round(EVERY_S * SAMPLE_FPS)
+    candidates.update(range(0, len(found), step))
+    kept: list[int] = []
+    last: tuple[int, bytes] | None = None
+    for i in sorted(candidates):
+        digest = _hash(found[i])
+        if last is None or bin(digest ^ last[0]).count("1") > NEAR or _differs(found[i], last[1]) > CHANGE:
+            kept.append(i)
+            last = (digest, found[i])
+    if len(kept) > FRAMES:
+        kept = [kept[round(k * (len(kept) - 1) / (FRAMES - 1))] for k in range(FRAMES)]
+    return [i / SAMPLE_FPS for i in kept]
+
+
+async def frame(path: Path, at: float, out: Path, side: int = SIDE) -> Path:
+    """One frame at `at` seconds, upright and at most `side` long, without metadata."""
+    await _run(_args("ffmpeg", "-ss", f"{at:.3f}", "-i", str(path), "-map", "0:v:0", "-map_metadata", "-1", "-an",
+                     "-frames:v", "1", "-vf",
+                     f"scale='min({side},iw)':'min({side},ih)':force_original_aspect_ratio=decrease",
+                     "-q:v", "3", str(out)), 120)
+    return out
+
+
+@dataclass
+class Piece:
+    """Sound cut for the model: what starts it, in seconds, and the wave file of it."""
+
+    at: float
+    wav: bytes
+
+
+@dataclass
+class Cutter:
+    """Cuts a stream of sound (mono, 16 kHz, 16-bit) into pieces at quiet places. Silent pieces are not kept."""
+
+    window: int = int(RATE * WINDOW_S) * 2
+    _buf: bytearray = field(default_factory=bytearray)
+    _levels: list[float] = field(default_factory=list)
+    _start: float = 0.0
+    _quiet: int = 0
+    _left: bytes = b""
+
+    def feed(self, data: bytes) -> list[Piece]:
+        out: list[Piece] = []
+        data = self._left + data
+        whole = len(data) - len(data) % self.window
+        self._left = data[whole:]
+        for i in range(0, whole, self.window):
+            out += self._window(data[i:i + self.window])
+        return out
+
+    def finish(self) -> list[Piece]:
+        pieces = self._emit(bytes(self._buf), self._levels)
+        self._buf, self._levels = bytearray(), []
+        return pieces
+
+    def _window(self, chunk: bytes) -> list[Piece]:
+        samples = np.frombuffer(chunk, "<i2").astype(np.float64)
+        level = float(np.sqrt(np.mean(samples * samples))) if samples.size else 0.0
+        self._buf += chunk
+        self._levels.append(level)
+        self._quiet = self._quiet + 1 if level < SILENT else 0
+        seconds = len(self._levels) * WINDOW_S
+        if seconds >= CUT_S:
+            tail = self._levels[-50:]
+            at = len(self._levels) - len(tail) + int(np.argmin(tail))
+            return self._cut(at)
+        if self._quiet >= 6 and seconds >= 5.0:
+            return self._cut(len(self._levels))
+        return []
+
+    def _cut(self, at: int) -> list[Piece]:
+        byte_at = at * self.window
+        head, rest = bytes(self._buf[:byte_at]), bytes(self._buf[byte_at:])
+        levels = self._levels[:at]
+        self._buf = bytearray(rest)
+        self._levels = self._levels[at:]
+        self._quiet = 0
+        piece = self._emit(head, levels)
+        self._start += at * WINDOW_S
+        return piece
+
+    def _emit(self, pcm: bytes, levels: list[float]) -> list[Piece]:
+        if not pcm or not levels or max(levels) < SILENT:
+            return []
+        return [Piece(self._start, wave_of(pcm))]
+
+
+def wave_of(pcm: bytes) -> bytes:
+    """Mono 16 kHz, 16-bit PCM as a WAV file."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(pcm)
+    return out.getvalue()
+
+
+async def sound(path: Path, seconds: float) -> AsyncIterator[Piece]:
+    """The pieces of the video's first sound track, as they are cut."""
+    cmd = _args("ffmpeg", "-i", str(path), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(RATE),
+                "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1")
+    try:
+        proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL,
+                                                    stdout=asyncio.subprocess.PIPE,
+                                                    stderr=asyncio.subprocess.PIPE, preexec_fn=_limits)
+    except FileNotFoundError as exc:
+        raise MediaError("ffmpeg is not installed", fix="install ffmpeg (the Dockerfile does)") from exc
+    cutter = Cutter()
+    assert proc.stdout is not None
+    try:
+        async with asyncio.timeout(120 + seconds * 2):
+            while chunk := await proc.stdout.read(int(RATE * WINDOW_S) * 2 * 50):
+                for piece in cutter.feed(chunk):
+                    yield piece
+            for piece in cutter.finish():
+                yield piece
+    except TimeoutError as exc:
+        proc.kill()
+        raise MediaError("reading the sound took too long") from exc
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+        await proc.wait()
