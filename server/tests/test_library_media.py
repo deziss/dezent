@@ -3,8 +3,8 @@ is made by ffmpeg in the test itself, never taken from anybody's own files."""
 
 from __future__ import annotations
 
+import itertools
 import shutil
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -12,31 +12,14 @@ import pytest
 
 from dezent.library import media
 from dezent.library.reading import Reading, parse
+from library_clips import make_clips
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
 
 
-def ffmpeg(*args: str) -> None:
-    subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", *args], check=True, timeout=120)
-
-
 @pytest.fixture(scope="module")
 def clips(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A reel of two colours (one change of scene, at six seconds) with a tone, a gap of silence and a tone again; a
-    silent clip; a very tall picture; a small photo; and a text file that says it is a video."""
-    folder = tmp_path_factory.mktemp("clips")
-    ffmpeg("-f", "lavfi", "-i", "color=c=red:s=160x90:r=10:d=6", "-f", "lavfi", "-i", "color=c=blue:s=160x90:r=10:d=6",
-           "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono:d=3",
-           "-f", "lavfi", "-i", "sine=frequency=660:duration=6",
-           "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v];[2][3][4]concat=n=3:v=0:a=1[a]",
-           "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
-           str(folder / "reel.mp4"))
-    ffmpeg("-f", "lavfi", "-i", "color=c=green:s=160x90:r=10:d=2", "-pix_fmt", "yuv420p", "-c:v", "libx264",
-           str(folder / "silent.mp4"))
-    ffmpeg("-f", "lavfi", "-i", "testsrc=size=800x2400:rate=1:duration=1", "-frames:v", "1", str(folder / "tall.png"))
-    ffmpeg("-f", "lavfi", "-i", "testsrc=size=320x240:rate=1:duration=1", "-frames:v", "1", str(folder / "photo.jpg"))
-    (folder / "playlist.mp4").write_text("#EXTM3U\n#EXT-X-VERSION:3\nfile:///etc/passwd\n", encoding="utf-8")
-    return folder
+    return make_clips(tmp_path_factory.mktemp("clips"))
 
 
 def test_a_file_is_what_its_first_bytes_say_not_its_name() -> None:
@@ -53,7 +36,8 @@ async def test_ffprobe_says_what_the_reel_holds(clips: Path) -> None:
     found = await media.probe(clips / "reel.mp4")
     width, height, seconds = media.check(found, "video")
     assert (width, height) == (160, 90)
-    assert seconds is not None and 11.0 <= seconds <= 12.5
+    assert seconds is not None
+    assert 11.0 <= seconds <= 12.5
     assert found.has_sound
     assert not (await media.probe(clips / "silent.mp4")).has_sound
 
@@ -65,9 +49,9 @@ def test_a_playlist_posing_as_a_video_is_refused_before_any_tool_reads_it(clips:
 
 def test_a_picture_with_a_wrong_codec_or_no_size_is_refused() -> None:
     wrong = media.Probe("png", None, {"codec_name": "h264", "width": 10, "height": 10}, False)
-    with pytest.raises(media.MediaError, match="JPEG, PNG or WebP"):
+    with pytest.raises(media.MediaError, match=r"JPEG, PNG or WebP"):
         media.check(wrong, "picture")
-    with pytest.raises(media.MediaError, match="no picture|size is not known"):
+    with pytest.raises(media.MediaError, match=r"no picture|size is not known"):
         media.check(media.Probe("", None, None, False), "picture")
 
 
@@ -91,7 +75,8 @@ async def test_a_long_picture_is_cut_into_overlapping_parts_and_made_small(clips
     assert len(parts) == 2  # 800 x 2400 becomes 682 x 2048: more than three times as high as wide
     for part in parts:
         info = (await media.probe(part)).video
-        assert info is not None and info["codec_name"] == "mjpeg"
+        assert info is not None
+        assert info["codec_name"] == "mjpeg"
         assert max(int(info["width"]), int(info["height"])) <= media.SIDE
         assert int(info["height"]) <= 2 * int(info["width"])
 
@@ -103,7 +88,7 @@ def test_frames_change_with_the_scene_and_come_at_least_every_ten_seconds() -> N
     times = media.pick_frames(found)
     assert times[0] == 0.0
     assert 12.5 in times  # the change of scene, at the 25th sample
-    assert all(b - a <= 12.6 for a, b in zip(times, times[1:], strict=False))
+    assert all(b - a <= 12.6 for a, b in itertools.pairwise(times))
     assert len(times) <= media.FRAMES
 
 
@@ -130,7 +115,7 @@ def test_sound_is_cut_at_a_quiet_place_and_silence_is_left_out() -> None:
     pieces = []
     stream = tone(6) + quiet(2) + tone(6) + quiet(8) + tone(2)
     for i in range(0, len(stream), 3200):
-        pieces += cutter.feed(stream[i:i + 3200])
+        pieces += cutter.feed(stream[i : i + 3200])
     pieces += cutter.finish()
     starts = [round(p.at, 1) for p in pieces]
     assert starts[0] == 0.0
@@ -157,7 +142,8 @@ async def test_frames_and_sound_come_from_the_clip(clips: Path, tmp_path: Path) 
     one = await media.frame(clips / "reel.mp4", 1.0, tmp_path / "one.jpg")
     assert (await media.probe(one)).video is not None
     pieces = [p async for p in media.sound(clips / "reel.mp4", 12.0)]
-    assert pieces and all(len(p.wav) > 1000 for p in pieces)
+    assert pieces
+    assert all(len(p.wav) > 1000 for p in pieces)
 
 
 async def test_a_file_ffmpeg_can_not_read_is_a_media_error(tmp_path: Path) -> None:
@@ -168,7 +154,9 @@ async def test_a_file_ffmpeg_can_not_read_is_a_media_error(tmp_path: Path) -> No
 
 
 def test_the_reading_answer_is_read_from_its_one_object() -> None:
-    fenced = parse('Here you go:\n```json\n{"title": "Cafe", "visible_text": [{"text": "12 EUR", "at_seconds": 3}]}\n```')
+    fenced = parse(
+        'Here you go:\n```json\n{"title": "Cafe", "visible_text": [{"text": "12 EUR", "at_seconds": 3}]}\n```'
+    )
     assert isinstance(fenced, Reading)
     assert fenced.title == "Cafe"
     assert fenced.details() == [("12 EUR", 3.0, "text")]

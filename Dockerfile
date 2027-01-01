@@ -18,6 +18,8 @@ COPY server/src ./src
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.13-slim
+# ffmpeg and ffprobe: the library reads pictures, frames and sound with them
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.source=https://github.com/deziss/dezent org.opencontainers.image.licenses=AGPL-3.0-or-later
 RUN useradd --uid 10001 --create-home dezent
 WORKDIR /app

@@ -20,6 +20,8 @@ from dezent.bench.running import Bench
 from dezent.bench.store import Store
 from dezent.database import Database
 from dezent.extras import studio_changes
+from dezent.library.routes import library_routes
+from dezent.library.service import Library
 from dezent.oidc import Provider
 from dezent.people import People
 from dezent.routes import people_routes
@@ -58,6 +60,9 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
     people_routes(api, auth)
     bench = Bench(keystone, Store(db))
     bench_routes(api, bench)
+    library = Library(db, keystone, settings, settings.studio / "var" / "library")
+    keystone.services["library"] = library  # the library's tools find it through a run's services
+    library_routes(api, library)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -65,9 +70,11 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
         try:
             async with api.router.lifespan_context(api):  # Starlette runs only that of the outermost app
                 await bench.open()
+                await library.open()
                 try:
                     yield
                 finally:
+                    await library.close()
                     await bench.close()
         finally:
             if provider is not None:

@@ -14,6 +14,8 @@ import yaml
 from dezent.settings import Settings
 
 ASSISTANT = "assistant"
+VISION_MODEL = "library-vision"
+"""The model that reads the library's pictures, when `DEZENT_VISION_MODEL` names one: the same server and key."""
 """The agent everybody talks to; it gets the tool of each service that is on."""
 FAL, SPEECH = "fal.ai", "speech server"
 """The services by the names a person reads in the question before something is made."""
@@ -29,6 +31,10 @@ def studio_changes(settings: Settings) -> dict[str, Any] | None:
     if media := _media(settings):
         changes["media"] = media
         tools.append("make_media")
+    if settings.vision_model:
+        changes["models"] = {VISION_MODEL: {
+            "provider": "openai", "model": settings.vision_model, "base_url": settings.model_base_url,
+            "api_key": "env:DEZENT_MODEL_API_KEY:-none", "requests_per_minute": "env:DEZENT_MODEL_RPM:-"}}
     if not changes:
         return None
     data = yaml.safe_load((settings.studio / "keystone.yaml").read_text(encoding="utf-8")) or {}

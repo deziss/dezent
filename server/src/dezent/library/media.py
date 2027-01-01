@@ -1,4 +1,4 @@
-"""What a file is and what is in it, read with ffmpeg and ffprobe: pictures (upright, cut into parts when they are long),
+"""What a file is and what is in it, read with ffmpeg and ffprobe: pictures (upright, cut into parts when long),
 the frames of a video (at each change of scene and at least every ten seconds, near-equal ones left out) and its sound
 (mono 16 kHz pieces of up to 30 seconds, cut at quiet places, silent ones left out).
 
@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
-
 from keystone.core.errors import KeystoneError
 
 Kind = Literal["picture", "video"]
@@ -92,8 +91,12 @@ def _args(tool: str, *args: str) -> list[str]:
 async def _run(cmd: list[str], seconds: float, *, stdin: bytes | None = None) -> bytes:
     try:
         proc = await asyncio.create_subprocess_exec(
-            *cmd, stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, preexec_fn=_limits)
+            *cmd,
+            stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            preexec_fn=_limits,
+        )
     except FileNotFoundError as exc:
         raise MediaError("ffmpeg is not installed", fix="install ffmpeg (the Dockerfile does)") from exc
     try:
@@ -123,8 +126,12 @@ async def probe(path: Path) -> Probe:
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     sound = any(s.get("codec_type") == "audio" for s in streams)
     duration = data.get("format", {}).get("duration")
-    return Probe(str(data.get("format", {}).get("format_name", "")),
-                 float(duration) if duration not in (None, "N/A") else None, video, sound)
+    return Probe(
+        str(data.get("format", {}).get("format_name", "")),
+        float(duration) if duration not in (None, "N/A") else None,
+        video,
+        sound,
+    )
 
 
 def check(found: Probe, kind: Kind) -> tuple[int, int, float | None]:
@@ -156,11 +163,27 @@ def _size(width: int, height: int) -> tuple[int, int]:
 async def picture_parts(path: Path, work: Path, width: int, height: int) -> tuple[list[Path], bool]:
     """The picture upright, without its metadata, at most SIDE long; a very tall one cut into overlapping parts. The
     second value says whether there were more parts than PARTS."""
-    work.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(work.mkdir, parents=True, exist_ok=True)
     w, h = _size(width, height)
     whole = work / "whole.jpg"
-    await _run(_args("ffmpeg", "-i", str(path), "-map_metadata", "-1", "-an", "-frames:v", "1",
-                     "-vf", f"scale={w}:{h}", "-q:v", "3", str(whole)), 120)
+    await _run(
+        _args(
+            "ffmpeg",
+            "-i",
+            str(path),
+            "-map_metadata",
+            "-1",
+            "-an",
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale={w}:{h}",
+            "-q:v",
+            "3",
+            str(whole),
+        ),
+        120,
+    )
     if h <= PART_RATIO * w:
         return [whole], False
     part = 2 * w
@@ -172,8 +195,23 @@ async def picture_parts(path: Path, work: Path, width: int, height: int) -> tupl
     out: list[Path] = []
     for i, top in enumerate(starts[:PARTS]):
         piece = work / f"part-{i:02d}.jpg"
-        await _run(_args("ffmpeg", "-i", str(whole), "-map_metadata", "-1", "-frames:v", "1",
-                         "-vf", f"crop={w}:{part}:0:{top}", "-q:v", "3", str(piece)), 60)
+        await _run(
+            _args(
+                "ffmpeg",
+                "-i",
+                str(whole),
+                "-map_metadata",
+                "-1",
+                "-frames:v",
+                "1",
+                "-vf",
+                f"crop={w}:{part}:0:{top}",
+                "-q:v",
+                "3",
+                str(piece),
+            ),
+            60,
+        )
         out.append(piece)
     return out, more
 
@@ -183,10 +221,25 @@ SAMPLE_BYTES = GRID[0] * GRID[1]
 
 async def samples(path: Path, seconds: float) -> list[bytes]:
     """Every sample of the video: a small grey picture each half second, in order."""
-    raw = await _run(_args("ffmpeg", "-i", str(path), "-map", "0:v:0", "-an", "-vf",
-                           f"fps={SAMPLE_FPS},scale={GRID[0]}:{GRID[1]}:flags=area,format=gray",
-                           "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"), 120 + seconds * 2)
-    return [raw[i:i + SAMPLE_BYTES] for i in range(0, len(raw) - SAMPLE_BYTES + 1, SAMPLE_BYTES)]
+    raw = await _run(
+        _args(
+            "ffmpeg",
+            "-i",
+            str(path),
+            "-map",
+            "0:v:0",
+            "-an",
+            "-vf",
+            f"fps={SAMPLE_FPS},scale={GRID[0]}:{GRID[1]}:flags=area,format=gray",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "gray",
+            "pipe:1",
+        ),
+        120 + seconds * 2,
+    )
+    return [raw[i : i + SAMPLE_BYTES] for i in range(0, len(raw) - SAMPLE_BYTES + 1, SAMPLE_BYTES)]
 
 
 def _hash(sample: bytes) -> int:
@@ -227,10 +280,30 @@ def pick_frames(found: Sequence[bytes]) -> list[float]:
 
 async def frame(path: Path, at: float, out: Path, side: int = SIDE) -> Path:
     """One frame at `at` seconds, upright and at most `side` long, without metadata."""
-    await _run(_args("ffmpeg", "-ss", f"{at:.3f}", "-i", str(path), "-map", "0:v:0", "-map_metadata", "-1", "-an",
-                     "-frames:v", "1", "-vf",
-                     f"scale='min({side},iw)':'min({side},ih)':force_original_aspect_ratio=decrease",
-                     "-q:v", "3", str(out)), 120)
+    seek = ["-ss", f"{at:.3f}"] if at > 0 else []  # a seek before a still picture leaves nothing to write
+    await _run(
+        _args(
+            "ffmpeg",
+            *seek,
+            "-i",
+            str(path),
+            "-map",
+            "0:v:0",
+            "-map_metadata",
+            "-1",
+            "-an",
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale='min({side},iw)':'min({side},ih)':force_original_aspect_ratio=decrease",
+            "-q:v",
+            "3",
+            str(out),
+        ),
+        120,
+    )
+    if not await asyncio.to_thread(out.is_file):
+        raise MediaError("no picture could be made from the file")
     return out
 
 
@@ -259,7 +332,7 @@ class Cutter:
         whole = len(data) - len(data) % self.window
         self._left = data[whole:]
         for i in range(0, whole, self.window):
-            out += self._window(data[i:i + self.window])
+            out += self._window(data[i : i + self.window])
         return out
 
     def finish(self) -> list[Piece]:
@@ -312,12 +385,31 @@ def wave_of(pcm: bytes) -> bytes:
 
 async def sound(path: Path, seconds: float) -> AsyncIterator[Piece]:
     """The pieces of the video's first sound track, as they are cut."""
-    cmd = _args("ffmpeg", "-i", str(path), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(RATE),
-                "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1")
+    cmd = _args(
+        "ffmpeg",
+        "-i",
+        str(path),
+        "-map",
+        "0:a:0",
+        "-vn",
+        "-ac",
+        "1",
+        "-ar",
+        str(RATE),
+        "-f",
+        "s16le",
+        "-acodec",
+        "pcm_s16le",
+        "pipe:1",
+    )
     try:
-        proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL,
-                                                    stdout=asyncio.subprocess.PIPE,
-                                                    stderr=asyncio.subprocess.PIPE, preexec_fn=_limits)
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            preexec_fn=_limits,
+        )
     except FileNotFoundError as exc:
         raise MediaError("ffmpeg is not installed", fix="install ffmpeg (the Dockerfile does)") from exc
     cutter = Cutter()
