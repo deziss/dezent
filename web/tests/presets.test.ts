@@ -21,7 +21,7 @@ const parts = (o: { tools?: string[]; mcp?: [string, boolean][]; skills?: [strin
 const listed = (...names: string[]) => ({ agents: names.map(name => ({ name })), lasting: true }) as unknown as Listed;
 
 test('every preset has a name, a label and a description of one sentence', () => {
-  expect(ALL.length).toBe(31);
+  expect(ALL.length).toBe(32);
   const names = ALL.map(p => p.name);
   expect(new Set(names).size).toBe(names.length);
   for (const p of ALL) {
@@ -37,7 +37,7 @@ test('every preset has a name, a label and a description of one sentence', () =>
 
 test('the groups have the number of presets the plan gives', () => {
   const count = (g: string) => ALL.filter(p => p.group === g).length;
-  expect([count('build'), count('operate'), count('data'), count('business'), count('creative')]).toEqual([10, 5, 3, 6, 7]);
+  expect([count('build'), count('operate'), count('data'), count('business'), count('creative')]).toEqual([10, 5, 4, 6, 7]);
 });
 
 test('each prompt is about 120 to 220 words, and says what it asks first and what it must not claim', () => {

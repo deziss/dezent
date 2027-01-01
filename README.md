@@ -16,6 +16,7 @@ they did and what it cost.
 | Skills | Ways of working that agents follow: team and your own, ready-made ones, and import with a check first ([more](docs/skills.md)) |
 | Search | Optional web search for the assistant, with SearXNG you run yourself ([more](docs/search.md)) |
 | Media | Optional pictures, video, voices and music, after your yes each time; not tried on a real service yet ([more](docs/media.md)) |
+| Library | Screenshots and saved videos read into the database, picture and sound, and searched by people and agents; not tried on a real model yet ([more](docs/library.md)) |
 
 It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Python library for teams of agents.
 
