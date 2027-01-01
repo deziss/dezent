@@ -74,6 +74,17 @@ jobs:
       - name: Build the image and start it both ways
         run: ./deploy/smoke.sh
 
+  browser:
+    # The browser of videos: its image from the engine's own folder, one place that stands ready, and a test page's
+    # H.264 video recorded through it (deploy/browser-check.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
+      - run: pipx install uv==0.14.0
+      - run: deploy/browser-check.sh dezent-browser:local
+
   helper:
     strategy:
       fail-fast: false

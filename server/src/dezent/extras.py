@@ -34,7 +34,10 @@ def studio_changes(settings: Settings) -> dict[str, Any] | None:
     if settings.browser == "ready":
         # Only watching: the browser is the one of `watch_video`. No agent has `computer:`, so none gets the engine's
         # own browsing, terminal or desktop tools; the person's live screen needs the features the web app reads.
-        changes["computer"] = {"machine": "ready", "keep_sign_ins": True, "most": settings.browsers}
+        changes["computer"] = {
+            "machine": "ready", "keep_sign_ins": True, "most": settings.browsers,
+            "ready": {"folder": settings.browser_folder}, "allow_networks": list(settings.browser_networks),
+        }
         changes["features"] = {"browser": True, "screen": True}
         changes["tools"] = {"watch_video": {"import": "dezent.watch.tools:watch_video_tool"}}
         tools.append("watch_video")

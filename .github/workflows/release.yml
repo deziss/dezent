@@ -30,6 +30,29 @@ jobs:
             docker push ghcr.io/deziss/dezent:latest ;;
           esac
 
+  browser:
+    # The browser of videos: its image from the engine's own folder, checked as CI checks it, and pushed beside Dezent's
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
+      - run: pipx install uv==0.14.0
+      - run: deploy/browser-check.sh dezent-browser:release
+      - name: Push the image that was just checked
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          version="${GITHUB_REF_NAME#v}"
+          docker tag dezent-browser:release "ghcr.io/deziss/dezent-browser:$version"
+          docker push "ghcr.io/deziss/dezent-browser:$version"
+          case "$version" in *-*) ;; *)
+            docker tag dezent-browser:release ghcr.io/deziss/dezent-browser:latest
+            docker push ghcr.io/deziss/dezent-browser:latest ;;
+          esac
+
   helper:
     # The helper's binaries, with a checksum file, attached to the same release.
     runs-on: ubuntu-latest

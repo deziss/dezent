@@ -257,7 +257,13 @@ def test_the_extras_lay_the_browser_over_the_studio_only_when_it_is_on() -> None
     assert studio_changes(off) is None
     changes = studio_changes(off.model_copy(update={"browser": "ready", "browsers": 3}))
     assert changes is not None
-    assert changes["computer"] == {"machine": "ready", "keep_sign_ins": True, "most": 3}
+    assert changes["computer"] == {
+        "machine": "ready",
+        "keep_sign_ins": True,
+        "most": 3,
+        "ready": {"folder": "/run/computers"},
+        "allow_networks": [],
+    }
     assert changes["features"] == {"browser": True, "screen": True}
     assert changes["tools"]["watch_video"]["import"] == "dezent.watch.tools:watch_video_tool"
 

@@ -18,6 +18,7 @@ they did and what it cost.
 | Files | Files on your own Linux or Windows computer: find, organize, trash and undo, in folders you choose ([more](docs/files.md)) |
 | Media | Optional pictures, video, voices and music, after your yes each time; not tried on a real service yet ([more](docs/media.md)) |
 | Library | Screenshots and saved videos read into the database, picture and sound, and searched by people and agents ([more](docs/library.md)) |
+| Watch | A video of a web page, played in a browser of the server and kept in the library; off unless you turn it on ([more](docs/watch.md)) |
 
 It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Python library for teams of agents.
 

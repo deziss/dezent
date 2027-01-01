@@ -1,0 +1,76 @@
+# Videos watched in the browser (DEZENT_BROWSER=ready): two containers that stand ready, and the folders of them that
+# Dezent sees. Dezent gets no rights on Docker: it only takes one of these, and gives it back. Use it with:
+#
+#   COMPOSE_FILE=compose.yaml:compose.browser.yaml      (in .env, with DEZENT_BROWSER=ready)
+#
+# Each place is two containers: one for commands (no way to any network, which is why Dezent needs its folder too) and
+# one browser, which reaches the network only through Dezent. For more places than two, generate the file again with
+# `keystone computer compose --places N` (the pinned keystone package), and set DEZENT_BROWSERS to the same number.
+# KEYSTONE_UID 10001 is Dezent's own user (see Dockerfile): the net folders are its.
+x-computer: &computer
+  image: ghcr.io/deziss/dezent-browser:${DEZENT_VERSION:-latest}
+  pull_policy: missing   # pulled from ghcr.io the first time; `docker compose pull` takes a newer one
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  cpus: 2
+  mem_limit: 4096m
+  memswap_limit: 4096m
+  pids_limit: 1024
+  ulimits: {core: 0}
+  logging: {driver: none}
+  restart: always                   # it ends when it is given back, and comes up again empty
+
+x-commands: &commands
+  <<: *computer
+  user: "1001:1001"
+  environment: {HOME: /home/work}
+  command: [/opt/keystone/venv/bin/python, -I, /opt/keystone/place.py, serve]
+  tmpfs:                            # its disk is memory: a program that fills it up can't fill the server's
+    - /home/work:rw,exec,nosuid,nodev,size=2048m,uid=1001,mode=0755
+    - /tmp:rw,nosuid,nodev,size=1024m,mode=1777
+
+x-browser: &browser
+  <<: *computer
+  user: "1000:1000"
+  shm_size: 1024m
+  environment: {HOME: /home/agent, KEYSTONE_SCREEN: "1280x800", KEYSTONE_DESKTOP: ""}
+  command: [/opt/keystone/venv/bin/python, -I, /opt/keystone/place.py, serve,
+            /opt/keystone/venv/bin/python, -I, /opt/keystone/hand.py, serve]
+  tmpfs:
+    - /home/agent:rw,nosuid,nodev,size=1024m,uid=1000,mode=0700
+    - /home/work:rw,nosuid,nodev,noexec,size=1024m,uid=1000,mode=0755
+    - /run/keystone:rw,nosuid,nodev,noexec,size=32m,uid=1000,mode=0700
+    - /tmp:rw,nosuid,nodev,size=1024m,mode=1777
+
+services:
+  commands-1:                      # no way to any network, not even keystone's
+    <<: *commands
+    volumes: ["commands-1:/run/place"]
+  browser-1:
+    <<: *browser
+    volumes: ["browser-1:/run/place", "net-1:/run/net:ro"]
+  commands-2:                      # no way to any network, not even keystone's
+    <<: *commands
+    volumes: ["commands-2:/run/place"]
+  browser-2:
+    <<: *browser
+    volumes: ["browser-2:/run/place", "net-2:/run/net:ro"]
+  # Dezent (the service of compose.yaml) sees the folders of each place.
+  dezent:
+    volumes:
+      - browser-1:/run/computers/1/browser
+      - net-1:/run/computers/1/net
+      - commands-1:/run/computers/1/commands
+      - browser-2:/run/computers/2/browser
+      - net-2:/run/computers/2/net
+      - commands-2:/run/computers/2/commands
+
+volumes:
+  browser-1: {driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=1000,mode=0755,nosuid,nodev,noexec"}}
+  net-1: {driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=${KEYSTONE_UID:-10001},mode=0755,nosuid,nodev,noexec"}}
+  commands-1: {driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=1001,mode=0755,nosuid,nodev,noexec"}}
+  browser-2: {driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=1000,mode=0755,nosuid,nodev,noexec"}}
+  net-2: {driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=${KEYSTONE_UID:-10001},mode=0755,nosuid,nodev,noexec"}}
+  commands-2: {driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=1001,mode=0755,nosuid,nodev,noexec"}}
