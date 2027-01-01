@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 from uuid import uuid4
@@ -176,3 +177,21 @@ async def test_a_tool_that_is_no_read_waits_for_a_person(
     assert events[-1]["type"] == "RUN_FINISHED"
     assert calls == CALLS
     assert ("42 lamps" in said(events)) == (answer == "approve")
+
+
+async def test_the_model_is_asked_no_faster_than_said(
+        database_url: str, db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    """However it is asked, every call waits for the same turn: three at 60 a minute take about two seconds."""
+    monkeypatch.setenv("DEZENT_MODEL_CONTEXT", "262000")
+    monkeypatch.setenv("DEZENT_MODEL_RPM", "60")
+    async with running(model()) as url:
+        monkeypatch.setenv("DEZENT_MODEL_BASE_URL", f"{url}/v1")
+        made = create(settings_for(database_url, login="dev"))
+        models = made.state.api.state.keystone.models
+        assert models.context_tokens() == 262_000
+        slow, quick = models.get(), models.get(effort="low")
+        assert slow.rate_limiter is quick.rate_limiter is not None
+        began = time.monotonic()
+        for _ in range(3):
+            await slow.ainvoke("Hello")
+        assert time.monotonic() - began > 1.5

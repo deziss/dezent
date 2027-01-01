@@ -3,7 +3,7 @@
 An agent studio for your own apps: build AI agents, connect them to the software you already run, and see what
 they did and what it cost.
 
-> **Status: first release (0.1).** Made for a small team on one server. Settings and tables may still change between
+> **Status: early (0.3).** Made for a small team on one server. Settings and tables may still change between
 > versions: read the [release notes](https://github.com/deziss/dezent/releases) and back up before you update.
 
 | Part | What it does |
@@ -47,6 +47,12 @@ docker compose -f compose.yaml -f compose.local.yaml up -d
 
 What to back up: the volume `db` (`docker compose exec db pg_dump -U dezent dezent`), the volume `files`, and
 `DEZENT_SECRET_KEY`, without which the keys of connected apps can't be read.
+
+## Known alerts
+
+GitHub reports [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) for Pillow: a division in
+`ImageMath` can crash the process. The fix is merged upstream and expected in Pillow 13.1, which isn't released yet.
+Dezent and keystone-agents don't use `ImageMath`. Pillow is updated here once the release is there.
 
 ## Work on it
 

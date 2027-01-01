@@ -9,6 +9,8 @@ models:
     model: env:DEZENT_MODEL:-qwen3.8-flash-next
     base_url: env:DEZENT_MODEL_BASE_URL:-http://localhost:6130/v1
     api_key: env:DEZENT_MODEL_API_KEY:-none
+    context_tokens: env:DEZENT_MODEL_CONTEXT:-auto   # what it reads at once; auto asks the server
+    requests_per_minute: env:DEZENT_MODEL_RPM:-     # what the key may send; empty: no limit
     temperature: 0.2
 
 storage: {url: "env:DEZENT_DATABASE_URL:-"}

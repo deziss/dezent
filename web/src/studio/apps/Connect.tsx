@@ -53,6 +53,7 @@ export function AppForm({ of: app, close, saved }: { of?: App; close: () => void
       });
       toast(app ? 'Saved.' : `${name} is connected. Its tools are next.`);
       void qc.invalidateQueries({ queryKey: ['apps'] });
+      void qc.invalidateQueries({ queryKey: ['agent-parts'] });
       void qc.invalidateQueries({ queryKey: ['app', name] });
       saved(name);
     } catch (e) {
