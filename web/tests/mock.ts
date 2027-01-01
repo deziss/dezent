@@ -7,6 +7,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { Me, Person, Role } from '../src/lib/data/people.ts';
 import type { RunHead, RunSide, Side, Suite, SuiteDoc, SuiteHead, SuiteRun, Attempt, Case } from '../src/lib/data/tests.ts';
 import type { One, Parts, Version } from '../src/lib/data/specs.ts';
+import type { MediaDetail } from '../src/lib/data/media.ts';
+import type { Watched } from '../src/lib/watch.ts';
 
 const PORT = Number(process.env.MOCK_PORT ?? 7411);
 const HERE = `http://localhost:${PORT}`;
@@ -66,7 +68,7 @@ const messagesOf = (t: Thread) => [
   ...(t.status === 'finished' ? [{ id: `a-${t.id}`, role: 'assistant', content: t.run === 'swarm' ? answer : 'Orders that are more than three days late are refunded in full on request. [Handbook, page 12]', at: ago(t.minutes) }] : []),
 ];
 
-const ON = ['standing', 'binders', 'requests', 'skills', 'folder', 'todos', 'notes', 'memory', 'artifacts', 'files', 'steering', 'notices', 'preferences', 'rules', 'spending', 'shares'];
+const ON = ['computer', 'standing', 'binders', 'requests', 'skills', 'folder', 'todos', 'notes', 'memory', 'artifacts', 'files', 'steering', 'notices', 'preferences', 'rules', 'spending', 'shares'];
 const STUDIO: Record<Role, string[]> = { admin: ['agent_editing', 'mcp_editing', 'feedback_review'], builder: ['agent_editing', 'feedback_review'], user: [] };
 const capabilities = [...[...ON, ...STUDIO[me.role]].map(id => ({ id, on: true, parts: null, steps: null })), { id: 'depth', on: true, parts: null, steps: ['quick', 'thorough'] }];
 const jobs = [{ id: 'j1', name: 'Late deliveries', goal: 'Look for deliveries that are late, and tell what is new.', state: 'on', runs: 'every workday at 08:00', trouble: null, next_at: ago(-900), last_run_at: ago(540), thread_id: 'late', created_at: ago(20_000), tell: 'changes', asks: false, trigger: { kind: 'schedule', schedule: { every: 'workday', at: ['08:00'] } }, can: ['run', 'pause', 'delete'] }];
@@ -100,6 +102,90 @@ const lists: Record<string, () => unknown> = {
     { tool: 'applications', description: 'Reads the list of applications.', waits: false, may: ['allow', 'ask', 'never'] },
   ],
 };
+
+// Videos that are watched: one in every state; what is posted waits, plays, is saved and is done within half a minute.
+// `MOCK_WATCH=off` shows the page as it is where watching isn't set up.
+const WATCHING = process.env.MOCK_WATCH !== 'off';
+const watched = (id: string, url: string, more: Partial<Watched>): Watched => ({
+  id, url, site: new URL(url).hostname.replace(/^www\./, ''), by: 'person', most_seconds: 600, keep: false, status: 'done',
+  problem: null, seconds: null, stopped: null, item: null, made_at: ago(40), ended_at: ago(30), ...more,
+});
+let watches: Watched[] = [
+  watched('w-playing', 'https://www.youtube.com/watch?v=sourdough-basics', { status: 'playing', made_at: ago(2), ended_at: null }),
+  watched('w-waiting', 'https://www.youtube.com/watch?v=shaping-a-loaf', { status: 'waiting', by: 'agent', made_at: ago(2), ended_at: null }),
+  watched('w-saving', 'https://vimeo.com/76979871', { status: 'saving', seconds: 192, stopped: 'ended', made_at: ago(8), ended_at: null }),
+  watched('w-done', 'https://youtu.be/oven-steam', { seconds: 600, stopped: 'time', item: 'm-deleted' }),
+  watched('w-failed', 'https://www.instagram.com/reel/C8x1/', { status: 'failed', problem: 'The site asked for a sign-in.', made_at: ago(90) }),
+  watched('w-stopped', 'https://example.org/talks/a-very-long-name-of-a-talk-about-stalls-and-their-power-supply', { status: 'stopped', stopped: 'asked', made_at: ago(200) }),
+];
+let agreed = [{ site: 'youtube.com', agreed_at: ago(3000) }, { site: 'vimeo.com', agreed_at: ago(900) }];
+let hand: 'agent' | 'person' = 'agent';
+/** Those that were posted here, and when. */
+const posted = new Map<string, number>();
+const moved = () => {
+  for (const w of watches) {
+    const since = posted.has(w.id) ? (Date.now() - posted.get(w.id)!) / 1000 : null;
+    if (since === null || w.status === 'stopped' || w.status === 'done') continue;
+    w.status = since < 5 || hand === 'person' ? 'waiting' : since < 20 ? 'playing' : since < 25 ? 'saving' : 'done';
+    if (w.status === 'done') Object.assign(w, { seconds: 15, stopped: 'ended', item: 'm-kept', ended_at: ago(0) });
+  }
+  return watches;
+};
+const media = (id: string, name: string, more: Partial<MediaDetail>): MediaDetail => ({
+  id, name, kind: 'video', media_type: 'video/webm', bytes: 4_200_000, width: 1280, height: 720, seconds: 600, added_at: ago(30), source: 'browser',
+  source_address: 'https://youtu.be/oven-steam', status: 'done', problem: null, progress: 100, attempts: 1, title: name, summary: 'How steam in the oven changes the crust.', tags: ['bread'],
+  read_with: { vision: 'default' }, file: `/api/library/items/${id}/file`, thumb: `/api/library/items/${id}/thumb`, details: {},
+  pieces: [{ n: 0, step: 'spoken', what: 'spoken', at_seconds: 12, text: 'Put a tray of water under the stone.' }], ...more,
+});
+const library = [media('m-deleted', 'Steam in the oven', { file: null }), media('m-kept', 'A recording that was kept', {})];
+const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+/** The watch routes, the person's browser, and as much of the library as they lead to. */
+async function watchAnswer(from: IncomingMessage, to: ServerResponse, method: string, path: string): Promise<boolean> {
+  const done = (json: unknown, status = 200) => (say(to, json, status), true);
+  const no = (status: number, code: string, reason: string, more: Json = {}) => done({ detail: { code, reason, fix: null, ...more } }, status);
+  if (path === '/watch' && method === 'GET') return done(WATCHING ? { on: true, sites: agreed, watches: moved().slice(0, 50), most_minutes: 30 } : { on: false });
+  if (path === '/watch' && method === 'POST') {
+    const json = await body(from);
+    const urls = (json.urls as string[]).map(String);
+    if (urls.some(u => /\/\/(localhost|127\.|10\.|192\.168\.)/.test(u))) return no(400, 'watch.address', 'Only public web addresses can be watched.');
+    const sites = [...new Set(urls.map(u => new URL(u).hostname.replace(/^(www|m)\./, '')))].filter(site => !agreed.some(a => a.site === site));
+    if (sites.length) return no(409, 'watch.site', 'These sites are not agreed to yet.', { sites });
+    if (urls.length > 20 && !json.sure) return no(409, 'watch.many', `${urls.length} videos are many.`);
+    const made = urls.map((url, n) => watched(`w-${Date.now()}-${n}`, url, { status: 'waiting', most_seconds: Number(json.minutes) * 60, keep: !!json.keep, made_at: ago(0), ended_at: null }));
+    made.forEach(w => posted.set(w.id, Date.now()));
+    watches.unshift(...made);
+    return done({ watches: made }, 202);
+  }
+  if (path === '/watch/sites' && method === 'POST') {
+    const site = String((await body(from)).site);
+    if (!agreed.some(a => a.site === site)) agreed.push({ site, agreed_at: ago(0) });
+    return done({});
+  }
+  if (path.startsWith('/watch/sites/') && method === 'DELETE') return (agreed = agreed.filter(a => a.site !== decodeURIComponent(path.slice(13)))), done(undefined, 204);
+  if (path === '/watch/sign-ins' && method === 'DELETE') return done(undefined, 204);
+  const one = /^\/watch\/([^/]+)(\/stop)?$/.exec(path);
+  if (one) {
+    const w = watches.find(x => x.id === one[1]);
+    if (!w) return no(404, 'watch.not_found', 'There is no such video in your list.');
+    if (one[2] && w.status === 'playing') Object.assign(w, { status: 'done', stopped: 'asked', seconds: 40, ended_at: ago(0) });
+    else if (one[2] || method === 'DELETE') watches = watches.filter(x => x !== w);
+    return done(undefined, 204);
+  }
+  if (path === '/computer' && method === 'GET') return done({ running: true, hand, shows: hand === 'person', desks: [] });
+  if (path === '/computer/hand') return (hand = (await body(from)).to === 'person' ? 'person' : 'agent'), done({ hand });
+  // there is no screen to show here: the page says that the picture was lost
+  if (path === '/computer/view') return done({ path: '/api/computer/nothing' });
+  if (path === '/library/items' && method === 'GET') return done({ items: library, next: null, counts: { done: library.length }, bytes: 4_200_000, most_bytes: 5_000_000_000, models: { vision: 'default', hearing: null, embedding: null } });
+  const item = /^\/library\/items\/([^/]+)(\/thumb)?$/.exec(path);
+  if (item && method === 'GET') {
+    const found = library.find(m => m.id === item[1]);
+    if (!found) return no(404, 'library.not_found', 'there is no such item in your library');
+    if (item[2]) return void to.writeHead(200, { 'content-type': 'image/png' }).end(DOT), true;
+    return done(found);
+  }
+  return false;
+}
 
 const body = async (from: IncomingMessage) => {
   let text = '';
@@ -359,6 +445,7 @@ async function answerTo(from: IncomingMessage, to: ServerResponse) {
   if (!signedIn) return refuse(to, 401, 'signed_out', 'Sign in to go on.');
   const path = pathname.slice(4);
   const search = searchParams.get('search')?.toLowerCase();
+  if (await watchAnswer(from, to, method, path)) return;
   if (path === '/threads' && search) return say(to, { chats: threads.filter(t => t.title.toLowerCase().includes(search)).map(row), next: null });
   if (method === 'GET' && lists[path]) return say(to, lists[path]());
 

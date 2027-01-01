@@ -58,7 +58,7 @@ export const KNOWN_TOOLS = [
   'read_attachment', 'data_task', 'make_artifact', 'make_media', 'draft_request', 'propose_standing_agent', 'open_thread',
   'open_channel', 'make_agent', 'change_agent', 'message_agent', 'open_screen', 'add_todo', 'todos', 'report_todo',
   'change_todo', 'save_data', 'save_text', 'change_text', 'open_file', 'list_files', 'work_status', 'follow_up',
-  'change_work', 'read_notes', 'skill', 'keep_skill', 'search_library', 'open_library_item',
+  'change_work', 'read_notes', 'skill', 'keep_skill', 'search_library', 'open_library_item', 'watch_video',
 ];
 
 /** The skills of the contract. `our-product` is the template: it is added switched off, and the person fills it in first. */

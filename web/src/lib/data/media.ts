@@ -29,7 +29,8 @@ export interface MediaItem {
   summary: string | null;
   tags: string[];
   read_with: Record<string, string | null>;
-  file: string;
+  /** Null: the recording was deleted after it was read. */
+  file: string | null;
   thumb: string;
   /** With a search: the pieces that match, best first. */
   found?: Found[];
@@ -82,7 +83,7 @@ export interface MediaDetail extends MediaItem {
 }
 
 /** The server names a file and its thumbnail with the `/api` in front, as a browser sees them; the client adds that itself. */
-const local = (item: MediaItem): MediaItem => ({ ...item, file: item.file.replace(/^\/api(?=\/)/, ''), thumb: item.thumb.replace(/^\/api(?=\/)/, '') });
+const local = (item: MediaItem): MediaItem => ({ ...item, file: item.file?.replace(/^\/api(?=\/)/, '') ?? null, thumb: item.thumb.replace(/^\/api(?=\/)/, '') });
 
 /** The address of the list with its filters: what the server is asked for. */
 export function listPath(query: Query, cursor?: string | null) {

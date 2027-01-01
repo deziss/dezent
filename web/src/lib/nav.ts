@@ -14,7 +14,7 @@ export interface Place {
 export const PATHS: Record<string, string> = {
   chats: '/chats', agents: '/agents', apps: '/apps', runs: '/runs', tests: '/tests', jobs: '/jobs', away: '/jobs/away',
   skills: '/skills', yours: '/skills/yours',
-  folder: '/library/files', notes: '/library/notes', todos: '/library/todos', projects: '/library/projects', media: '/library/media', needs: '/needs', requests: '/needs/requests', login: '/login',
+  folder: '/library/files', notes: '/library/notes', todos: '/library/todos', projects: '/library/projects', media: '/library/media', watch: '/library/watch', needs: '/needs', requests: '/needs/requests', login: '/login',
 };
 const PAGES = new Map(Object.entries(PATHS).map(([page, path]) => [path, page]));
 
