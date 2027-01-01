@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from
 import { PAGE, show, useBoard } from '@/lib/board';
 import { useChat } from '@/lib/chat';
 import type { PartId } from '@/lib/config';
-import { useParts } from '@/lib/data';
+import { useCan, useParts } from '@/lib/data';
 import { cn } from '@/lib/format';
 import { beside, go, usePlace } from '@/lib/nav';
 import { Activity } from '@/parts/activity';
@@ -30,9 +30,12 @@ const PANELS: Panel[] = [
 /** The panels of the open chat, and the one that stands there. `helpers` is a view of the activity with an address of its own. */
 export function usePanels() {
   const has = useParts();
+  const can = useCan();
   const { page, panel } = usePlace();
   const thread = useChat(s => s.thread);
-  const of = page === 'chat' ? PANELS.filter(p => has(p.part) && (thread || p.id === 'computer')) : [];
+  // a browser that only plays videos belongs to the Watch page: no agent of a chat works on it
+  const agents = can('browser') || can('terminal');
+  const of = page === 'chat' ? PANELS.filter(p => has(p.part) && (p.id === 'computer' ? agents : thread)) : [];
   return { of, open: of.find(p => p.id === (panel === 'helpers' ? 'activity' : panel)) };
 }
 

@@ -84,6 +84,9 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
       - run: pipx install uv==0.14.0
       - run: deploy/browser-check.sh dezent-browser:local
+      - run: docker build -t dezent:smoke .
+      - name: Dezent with its browsers, as a team runs it
+        run: deploy/browser-smoke.sh dezent-browser:local
 
   helper:
     strategy:

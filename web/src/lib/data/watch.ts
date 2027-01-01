@@ -78,7 +78,7 @@ export const takeBack = (site: string) => ask<void>(`/watch/sites/${encodeURICom
 export async function signIn(url: string, agreed: string[], { call, check }: Deps): Promise<boolean> {
   const site = siteOf(url);
   if (!agreed.some(s => s === site || s === new URL(url).hostname)) {
-    if (!(await check(`Sign in to ${site}?`, `${RISK} Dezent keeps the sign-in sealed on the server.`, 'Yes, sign in'))) return false;
+    if (!(await check(`Sign in to ${site}?`, `${RISK} Dezent keeps the sign-in sealed on the server. Your yes also covers playing videos from there.`, 'Yes, sign in'))) return false;
     await call('/watch/sites', { json: { site } });
   }
   await call('/computer/hand', { json: { to: 'person', show: url } });

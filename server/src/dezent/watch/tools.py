@@ -108,8 +108,8 @@ async def _answer(runtime: Runtime, row: Any) -> tuple[str, dict[str, Any]]:
         return f"Not watched: {row['problem'] or status}.", {}
     if status != "done":
         return (
-            f"Still on its way (watch {row['id']}, {status}): the video is not read yet. Say so; the person finds it on "
-            "the Watch page, and you can look for it with search_library later.",
+            f"Still on its way (watch {row['id']}, {status}): the video is not read yet. Say so; the person finds "
+            "it on the Watch page, and you can look for it with search_library later.",
             {},
         )
     return await open_library_item(str(row["item"]), runtime)
