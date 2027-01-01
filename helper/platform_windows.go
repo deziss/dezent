@@ -6,7 +6,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -68,11 +70,29 @@ func foreignOwner(r *os.Root, rel string, _ os.FileInfo) bool {
 	if err != nil {
 		return true
 	}
-	tu, err := windows.GetCurrentProcessToken().GetTokenUser()
-	if err != nil {
-		return true
+	token := windows.GetCurrentProcessToken()
+	if tu, err := token.GetTokenUser(); err == nil && owner.Equals(tu.User.Sid) {
+		return false
 	}
-	return !owner.Equals(tu.User.Sid)
+	mine, err := newFilesOwner(token)
+	return err != nil || !owner.Equals(mine)
+}
+
+// newFilesOwner is who Windows writes down as the owner of files this process makes. For an administrator that may be
+// the group Administrators in place of the person, and such files are the person's own too.
+func newFilesOwner(token windows.Token) (*windows.SID, error) {
+	var size uint32
+	err := windows.GetTokenInformation(token, windows.TokenOwner, nil, 0, &size)
+	if size == 0 {
+		return nil, err
+	}
+	buf := make([]byte, size)
+	if err := windows.GetTokenInformation(token, windows.TokenOwner, &buf[0], size, &size); err != nil {
+		return nil, err
+	}
+	sid, err := (*struct{ Owner *windows.SID })(unsafe.Pointer(&buf[0])).Owner.Copy()
+	runtime.KeepAlive(buf)
+	return sid, err
 }
 
 func volumeSerial(r *os.Root) (uint32, error) {
