@@ -15,7 +15,7 @@ import { useWho } from './who';
 export const KIND_WORDS: Record<string, string> = { worker: 'Works alone', orchestrator: 'Leads a team', graph: 'Code graph', remote: 'Elsewhere' };
 /** Where an agent comes from, in a word. */
 export const SOURCE_WORDS: Record<Summary['source'], string> = { files: "From the project's files", edited: 'Changed here', database: 'Made here' };
-const NAME = /^[a-z][a-z0-9_]*$/;
+
 
 export function AgentList() {
   const { data, error } = useSpecList();
