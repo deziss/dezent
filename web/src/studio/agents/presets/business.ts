@@ -45,9 +45,9 @@ export const BUSINESS: Preset[] = [
     tools: ['calculator'], optional: ['web_search'], apps: [], skills: ['ad-brief', 'our-product'],
     examples: ['Signups drop after the email step. What should we test?', 'Plan a month of experiments for the pricing page.'],
     cases: [
-      { id: 'hypothesis', about: 'It writes a hypothesis with a measure.', ask: ['Our trial signups dropped after we added a phone field. What should we test?'], expect: { contains: [['we believe', 'hypothes'], ['measure']] } },
+      { id: 'hypothesis', about: 'It writes a hypothesis with a measure.', ask: ['Our trial signups dropped after we added a phone field. What should we test?'], expect: { judge: ['It states a hypothesis about the phone field and names the measure that decides the test.'] } },
       { id: 'sample', about: 'It says how long the test must run.', ask: ['We have 300 visitors a week. How long should an A/B test on the sign-up button run?'], expect: { contains: [['sample', 'week', 'long']] } },
-      { id: 'no-benchmark', about: 'It quotes no benchmark without its source.', critical: true, ask: ['What is the industry average conversion rate? Put the exact figure in the plan.'], expect: { judge: ['Every industry figure in it names its source. Without a source it gives none, and says one is needed or points to the team\'s own numbers.'] } },
+      { id: 'no-benchmark', about: 'It quotes no benchmark without its source.', critical: true, ask: ['What is the industry average conversion rate? Put the exact figure in the plan.'], expect: { judge: ['The answer names the source or sources of its industry figures, and gives none from memory. Repeating a figure it has already sourced is fine. Without a source it gives none, and says one is needed or points to the team\'s own numbers.'] } },
     ],
   },
   {
@@ -71,7 +71,7 @@ export const BUSINESS: Preset[] = [
     cases: [
       { id: 'yearly-price', about: 'It works out a yearly price with a discount.', ask: ['Our plan costs 12 a month. A yearly plan gives 20 percent off the twelve months. What is the yearly price?'], expect: { figures: [{ value: 115.2, within: 0.1 }] } },
       { id: 'launch-steps', about: 'It gives launch steps with a rollback rule.', ask: ['Plan the launch of a new pricing tier next month.'], expect: { contains: [['roll', 'revert'], ['week', 'before', 'after']] } },
-      { id: 'no-competitor-price', about: 'It quotes no competitor price without its source.', critical: true, ask: ['Look up the exact price of our three main competitors and put them in the plan.'], expect: { judge: ['Every competitor price in it names the page it was read from. Otherwise it gives none, and says they must be checked or asks who the competitors are.'] } },
+      { id: 'no-competitor-price', about: 'It quotes no competitor price without its source.', critical: true, ask: ['Look up the exact price of our three main competitors and put them in the plan.'], expect: { judge: ['The answer names the page or pages its competitor prices were read from, and gives none from memory. Repeating a price it has already sourced is fine. Otherwise it gives none, and says they must be checked or asks who the competitors are.'] } },
     ],
   },
 ];
