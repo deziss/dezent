@@ -9,6 +9,7 @@ by its name: a playlist or a text file that poses as a video is refused before a
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import io
 import json
 import os
@@ -36,6 +37,8 @@ PARTS = 12
 FRAMES = 60
 EVERY_S = 10.0
 SAMPLE_FPS = 2
+BACK_S = (0.5, 30.0)
+"""How far back a frame is looked for, where none begins at the very moment."""
 GRID = (32, 18)
 """Each sample of a video is this small, in grey: enough to see a change of scene and to make a hash from."""
 CHANGE = 18.0
@@ -199,7 +202,8 @@ SAMPLE_BYTES = GRID[0] * GRID[1]
 
 
 async def samples(path: Path, seconds: float) -> list[bytes]:
-    """Every sample of the video: a small grey picture each half second, in order."""
+    """Every sample of the video: a small grey picture of what is shown at each half second, in order. Rounded up: to
+    the nearest, a sample could show what comes only up to a quarter of a second later, and `frame` would miss it."""
     raw = await _run(
         _args(
             "ffmpeg",
@@ -209,7 +213,8 @@ async def samples(path: Path, seconds: float) -> list[bytes]:
             "0:v:0",
             "-an",
             "-vf",
-            f"fps={SAMPLE_FPS},scale={GRID[0]}:{GRID[1]}:flags=area,format=gray",
+            "tpad=stop_mode=clone:stop_duration=1,"  # a last scene may be one single frame at the very end
+            f"fps={SAMPLE_FPS}:round=up:start_time=0,scale={GRID[0]}:{GRID[1]}:flags=area,format=gray",
             "-f",
             "rawvideo",
             "-pix_fmt",
@@ -258,29 +263,46 @@ def pick_frames(found: Sequence[bytes]) -> list[float]:
 
 
 async def frame(path: Path, at: float, out: Path, side: int = SIDE) -> Path:
-    """One frame at `at` seconds, upright and at most `side` long, without metadata."""
-    seek = ["-ss", f"{at:.3f}"] if at > 0 else []  # a seek before a still picture leaves nothing to write
-    await _run(
-        _args(
-            "ffmpeg",
-            *seek,
-            "-i",
-            str(path),
-            "-map",
-            "0:v:0",
-            "-map_metadata",
-            "-1",
-            "-an",
-            "-frames:v",
-            "1",
-            "-vf",
-            f"scale='min({side},iw)':'min({side},ih)':force_original_aspect_ratio=decrease",
-            "-q:v",
-            "3",
-            str(out),
-        ),
-        120,
-    )
+    """What is shown at `at` seconds, upright and at most `side` long, without metadata: the last frame up to then. A
+    recording may have no new frame for seconds, so the next one could be another scene."""
+    scale = f"scale='min({side},iw)':'min({side},ih)':force_original_aspect_ratio=decrease"
+    one = ["-frames:v", "1"]
+    # every frame of a stretch that ends at `at`, each written over the one before: a short stretch, and a long one
+    # where no frame begins in it; then the next frame there is; then one near the end
+    ways = [
+        (["-ss", f"{at - back:.3f}", "-t", f"{back + 0.005:.3f}"],  # `-t` may let one more through: `select` doesn't
+         f"select='lte(t,{back + 0.005:.3f})',{scale}", ["-fps_mode", "passthrough"])
+        for back in dict.fromkeys(min(at, b) for b in BACK_S)
+    ]
+    ways += [(["-ss", f"{at:.3f}"], scale, one), (["-sseof", "-3"], scale, one)]
+    if at <= 0:
+        ways = [([], scale, one)]  # a seek before a still picture leaves nothing to write
+    for where, how, many in ways:
+        with contextlib.suppress(MediaError):  # the next way is tried; none worked is said below
+            await _run(
+                _args(
+                    "ffmpeg",
+                    *where,
+                    "-i",
+                    str(path),
+                    "-map",
+                    "0:v:0",
+                    "-map_metadata",
+                    "-1",
+                    "-an",
+                    "-vf",
+                    how,
+                    *many,
+                    "-update",
+                    "1",
+                    "-q:v",
+                    "3",
+                    str(out),
+                ),
+                120,
+            )
+        if await asyncio.to_thread(out.is_file):
+            break
     if not await asyncio.to_thread(out.is_file):
         raise MediaError("no picture could be made from the file")
     return out

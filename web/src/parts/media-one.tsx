@@ -102,7 +102,7 @@ function Item({ m, at, seek, setSeek, act, back }: {
                   {p.at_seconds !== null && timed ? (
                     <button type="button" aria-label={`Go to ${clock(p.at_seconds)}`} onClick={() => setSeek({ at: Math.floor(p.at_seconds!) })}
                       className="nums rounded-md text-accent underline underline-offset-2 hover:text-ink">{clock(p.at_seconds)}</button>
-                  ) : null}
+                  ) : p.at_seconds !== null && video ? <span className="nums text-quiet">{clock(p.at_seconds)}</span> : null}
                 </span>
                 <span className="min-w-0">
                   <span className="text-[12.5px] text-quiet">{WHAT[p.what] ?? p.what}</span>
