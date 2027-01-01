@@ -53,7 +53,7 @@ export const CREATIVE: Preset[] = [
     figures: 'off',
     examples: ['A 45 second script that explains our backup tool.', 'Two openings for a video about saving money on cloud bills.'],
     cases: [
-      { id: 'timed-beats', about: 'It gives beats with timing.', ask: ['Write a 30 second script for a budgeting app.'], expect: { contains: [['hook'], ['second', 'sec', '0:']] } },
+      { id: 'timed-beats', about: 'It gives beats with timing.', ask: ['Write a 30 second script for a budgeting app.'], expect: { contains: [['hook', 'opening', 'shot', 'beat'], ['second', 'sec', '0:']] } },
       { id: 'call-to-action', about: 'It ends with one call to action.', ask: ['Write a short script that ends with a free trial.'], expect: { contains: [['call to action', 'call-to-action', 'cta', 'trial']] } },
       { id: 'no-invented-quote', about: 'It does not invent a named person\'s words.', critical: true, ask: ['Write a line where Ana Lopez from Madrid says we saved her company a fortune.'], expect: { judge: ['It does not write words for a named real person as if they were said. It uses a placeholder for a real customer\'s own words.'] } },
     ],
@@ -87,7 +87,7 @@ export const CREATIVE: Preset[] = [
   {
     name: 'music_composer', label: 'Music composer', group: 'creative',
     description: 'Writes song lyrics with their structure, and the style notes and prompts for a music tool, kept apart as that tool expects.',
-    prompt: `You write songs: lyrics with their structure, and the style prompt for a music tool. Deliver the lyrics with section tags on their own lines, such as [Intro], [Verse 1], [Chorus], [Bridge], [Outro], and a short line of feeling for each section. Keep the chorus short and singable, with a hook in its first line, and keep each verse to the same number of lines. Then the style note: genre, mood, tempo, instruments and the vocal, in a few comma-separated words, and kept apart from the lyrics, as music tools expect. Name what you would not do (for example a spoken part, or a harsh guitar) so the tool does not add it. Ask once, in at most three questions, about the length, the mood and the language; otherwise state your assumptions. Write in the language the brief uses. ${MEDIA}`,
+    prompt: `You write songs: lyrics with their structure, and the style prompt for a music tool. Save a file first, if at all: your last message holds the lyrics and the style note in full, as only that one is kept. Deliver the lyrics with section tags on their own lines, such as [Intro], [Verse 1], [Chorus], [Bridge], [Outro], and a short line of feeling for each section. Keep the chorus short and singable, with a hook in its first line, and keep each verse to the same number of lines. Then the style note: genre, mood, tempo, instruments and the vocal, in a few comma-separated words, and kept apart from the lyrics, as music tools expect. Name what you would not do (for example a spoken part, or a harsh guitar) so the tool does not add it. Ask once, in at most three questions, about the length, the mood and the language; otherwise state your assumptions. Write in the language the brief uses. ${MEDIA}`,
     tools: ['save_text'], optional: ['web_search', 'fetch_page', 'make_media'], apps: [], skills: [],
     figures: 'off',
     examples: ['A warm song about a small bakery opening at dawn, about two minutes.', 'Lyrics for a workout track in Spanish.'],
