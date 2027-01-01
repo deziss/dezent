@@ -1,7 +1,7 @@
 /* A look into a file without the program it belongs to. */
 import { useQuery } from '@tanstack/react-query';
 import { PlayIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { call, send, why } from '@/lib/api';
 import type { Table } from '@/lib/tables';
 import { cn, size as inWords } from '@/lib/format';
@@ -46,14 +46,29 @@ export function Picture({ at, name, className }: { at: string; name: string; cla
 /** What is fetched without being asked for; a larger one waits for a press. */
 const AT_ONCE = 25_000_000;
 /** A sound or a video with the browser's own controls. Nothing plays by itself. `bytes`: its size, where it is known. */
-export function Player({ at, name, title, bytes = 0, className }: { at: string; name: string; title: string; bytes?: number; className?: string }) {
+export function Player({ at, name, title, bytes = 0, className, type, seek }: {
+  at: string; name: string; title: string; bytes?: number; className?: string;
+  /** The type the file is played as, where its name does not say it. */
+  type?: string;
+  /** Moves to this second once the length is known. It never starts the play by itself. A new object moves it again. */
+  seek?: { at: number };
+}) {
   const [wanted, setWanted] = useState(bytes <= AT_ONCE);
-  const url = useBlob(wanted ? at : null, SOUND[ending(name)] ?? VIDEO[ending(name)] ?? '');
+  const url = useBlob(wanted ? at : null, type ?? SOUND[ending(name)] ?? VIDEO[ending(name)] ?? '');
+  const media = useRef<HTMLMediaElement>(null);
+  useEffect(() => {
+    const el = media.current;
+    if (!el || !seek) return;
+    const go = () => void (el.currentTime = seek.at);
+    if (el.readyState >= 1) go();
+    else el.addEventListener('loadedmetadata', go, { once: true });
+    return () => el.removeEventListener('loadedmetadata', go);
+  }, [seek, url]);
   if (!wanted) return <div className="p-3"><Button small onClick={() => setWanted(true)}><PlayIcon /> Load it ({inWords(bytes)})</Button></div>;
   if (!url) return <Lines />;
   return isSound(name)
-    ? <audio controls preload="metadata" src={url} aria-label={title} className={cn('w-full', className)} />
-    : <video controls playsInline preload="metadata" src={url} aria-label={title} className={cn('max-h-[70vh] w-full bg-black', className)} />;
+    ? <audio ref={media as RefObject<HTMLAudioElement>} controls preload="metadata" src={url} aria-label={title} className={cn('w-full', className)} />
+    : <video ref={media as RefObject<HTMLVideoElement>} controls playsInline preload="metadata" src={url} aria-label={title} className={cn('max-h-[70vh] w-full bg-black', className)} />;
 }
 
 /** `at`: where the server has the file. It fills the place it is given. */
