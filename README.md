@@ -3,7 +3,7 @@
 An agent studio for your own apps: build AI agents, connect them to the software you already run, and see what
 they did and what it cost.
 
-> **Status: early (0.7).** Made for a small team on one server. Settings and tables may still change between
+> **Status: early (0.8).** Made for a small team on one server. Settings and tables may still change between
 > versions: read the [release notes](https://github.com/deziss/dezent/releases) and back up before you update.
 
 | Part | What it does |

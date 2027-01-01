@@ -1,6 +1,6 @@
 {
   "name": "dezent",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "The web app of Dezent",
   "type": "module",
   "private": true,

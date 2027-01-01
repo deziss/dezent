@@ -4,9 +4,9 @@ A person gives a link to a video on a web page, or an agent does it with `watch_
 video in real time, records its picture and sound, and the recording goes into the person's library, where it is read like
 any other video ([library](library.md)). The person can sign in to a site by hand first.
 
-> **What was tried.** A test page with an H.264 video, served on a machine of the author's own, was played through a
-> browser that stands ready, and its recording came into the library and was read with a stand-in model. Nothing of a real
-> site was tried, and nothing signed in to one. See the last section.
+> **What was tried.** A site made for the test, with a page for members only: a person signed in by hand on the live
+> screen, gave the browser back, and the video behind the sign-in was played, recorded and read by real models, also when
+> an agent asked for it and after the browsers were started anew. No real site was tried, and no real account.
 
 Not done, and never: getting round copy protection, captchas or blocks; hiding that it is a program; downloading a video
 behind a site's back. Agents never see a password.
@@ -90,6 +90,6 @@ fenced as the library's is.
 
 ## What is not tried
 
-- Signed-in sites: a sign-in made by hand on a site was not tried with a real account.
+- A real account: signing in was tried on a made-up site only. Sites may refuse a browser like this one.
 - Real sites: no video of a real site was watched. The test page is a file on a machine of the author's own.
 - More than two browsers in the compose file, and more than one server sharing the browsers.
