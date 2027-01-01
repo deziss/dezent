@@ -9,7 +9,7 @@ import { download, useDo } from '@/lib/data';
 import { cn, size, words } from '@/lib/format';
 import type { MadeFile } from '@/lib/run';
 import { Button, Empty, Icon, Menu } from '@/ui';
-import { canShow, isPicture, Picture, Preview } from './preview';
+import { canShow, isPicture, isPlayed, Picture, Player, Preview } from './preview';
 
 export const madeAt = (thread: string, made: MadeFile, name: string) => `/threads/${thread}/artifacts/${made.id}/files/${encodeURIComponent(name)}`;
 const ICONS: Record<string, typeof FileTextIcon> = { workbook: FileSpreadsheetIcon, export: FileSpreadsheetIcon, slides: PresentationIcon };
@@ -27,6 +27,7 @@ export function Made({ made, whole }: { made: MadeFile; whole?: boolean }) {
   const board = useHasBoard();
   const [page, setPage] = useState<string>();
   const pictures = picturesOf(made);
+  const played = pictures.length ? undefined : made.files.find(f => isPlayed(f.name));
   const among = !!made.in_chat && !whole; // a picture that belongs to the words
   const run = async () => {
     const found = await act(() => call<{ url: string }>(`/threads/${thread}/artifacts/${made.id}/page`, { method: 'POST' }));
@@ -45,6 +46,7 @@ export function Made({ made, whole }: { made: MadeFile; whole?: boolean }) {
           <Picture at={madeAt(thread, made, pictures[0].name)} name={pictures[0].name} className="mx-auto max-h-[380px] max-w-full object-contain" />
         </button>
       )}
+      {!whole && played && <div className="border-b p-2"><Player at={madeAt(thread, made, played.name)} name={played.name} title={made.title} bytes={played.size} className="rounded-lg" /></div>}
       <figcaption className={cn('flex shrink-0 items-center gap-2', whole ? 'px-4 pb-2' : 'px-4 py-2.5', among && 'absolute top-1.5 right-1.5 rounded-lg bg-white p-0 text-[#1d1712] transition-opacity group-hover/pic:opacity-100 focus-within:opacity-100 pointer-fine:opacity-0')}>
         {!whole && !among && (open || !pictures.length) && <Kind className="size-5 shrink-0 text-accent" />}
         <span className={cn('grid min-w-0 flex-1', among && 'sr-only')}>

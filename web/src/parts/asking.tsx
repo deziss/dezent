@@ -57,7 +57,7 @@ export function Ask({ question, options = [], assumption, reply }: { question: s
     <Card aria-label="A question for you" className="max-w-[30rem] justify-self-start">
       <div className="grid gap-0.5 px-1">
         <p className="text-[15px] font-semibold text-pretty">{ask}</p>
-        {note && <p className="text-pretty text-quiet">{note}</p>}
+        {note && <p className="max-h-72 overflow-y-auto text-pretty wrap-anywhere whitespace-pre-line text-quiet">{note}</p>}
       </div>
       {either ? (
         <div className="grid grid-cols-2 gap-2">

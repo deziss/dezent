@@ -174,6 +174,8 @@ export const presetSuite = (p: Preset): SuiteDoc => ({
 export function getsOf(p: Preset, fit: Fit): string[] {
   const lines = [`Tools: ${fit.tools.join(', ') || 'none'}`];
   if (fit.notOn.length > 0) lines.push(`Not on in this studio: ${fit.notOn.join(', ')}`);
+  if (p.optional.includes('make_media')) lines.push(fit.tools.includes('make_media')
+    ? 'Makes media itself, and asks you each time' : 'Writes prompts for media tools. To have it make media itself, set up a media service first.');
   if (fit.app) lines.push(`App: ${fit.app}`);
   else if (p.apps.length > 0) lines.push(`Would help: ${fit.wanted.join(' or ')}. Connect it under Apps.`);
   const skills = [...fit.have, ...fit.toAdd];

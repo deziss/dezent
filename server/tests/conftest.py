@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import time
@@ -11,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 import httpx
 import jwt
@@ -18,6 +20,7 @@ import psycopg
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI, Form, Request
+from fastapi.responses import StreamingResponse
 from keystone.testing.serving import running
 from psycopg import sql
 
@@ -121,6 +124,42 @@ def provider(_provider: FakeProvider) -> FakeProvider:
 def settings_for(database_url: str, **given: Any) -> Settings:
     return Settings(**{"url": URL, "database_url": database_url, "secret_key": KEY, "studio": STUDIO,
                        "admin_emails": ADMIN, **given})
+
+
+def calling_model(tool: str, arguments: dict[str, Any] | None = None) -> FastAPI:
+    """A model server: it calls one tool once in a chat, then repeats what it said."""
+    app = FastAPI()
+
+    @app.post("/v1/chat/completions")
+    async def complete(request: Request) -> Any:
+        asked = await request.json()
+        messages = asked["messages"]
+        results = [str(m["content"]) for m in messages if m["role"] == "tool"]
+        offered = [t["function"]["name"] for t in asked.get("tools", [])]
+        named = next((name for name in offered if tool in name), None)
+        message: dict[str, Any] = {"role": "assistant", "content": f"The tool said: {results[-1] if results else '-'}"}
+        reason = "stop"
+        if named and not results:
+            function = {"name": named, "arguments": json.dumps(arguments or {})}
+            called = {"index": 0, "id": f"call_{uuid4().hex}", "type": "function", "function": function}
+            message = {"role": "assistant", "content": None, "tool_calls": [called]}
+            reason = "tool_calls"
+        head = {"id": "x", "created": 1, "model": asked["model"]}
+        usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
+        if not asked.get("stream"):
+            return {**head, "object": "chat.completion", "usage": usage,
+                    "choices": [{"index": 0, "message": message, "finish_reason": reason}]}
+
+        def lines() -> Iterator[str]:
+            chunk = {**head, "object": "chat.completion.chunk"}
+            for delta, end in ((message, None), ({}, reason)):
+                choice = {"index": 0, "delta": delta, "finish_reason": end}
+                yield f"data: {json.dumps({**chunk, 'choices': [choice]})}\n\n"
+            yield f"data: {json.dumps({**chunk, 'choices': [], 'usage': usage})}\n\ndata: [DONE]\n\n"
+
+        return StreamingResponse(lines(), media_type="text/event-stream")
+
+    return app
 
 
 @pytest.fixture(scope="session")

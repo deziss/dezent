@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dezent"
-version = "0.4.0"
+version = "0.5.0"
 description = "The server of Dezent: sign-in, people and the studio around a keystone-agents project."
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12,<3.14"
@@ -33,11 +33,11 @@ dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8", "mypy>=1.13"]
 # PyPI has a keystone-core of somebody else. Every keystone package comes from our fork, at one commit, and never by its
 # name alone. All five must name the same commit.
 [tool.uv.sources]
-keystone-core = { git = "https://github.com/deziss/keystone-agents", rev = "ad83c0c6d9caad5a2d0ee7faec87c2e60e09c51b", subdirectory = "packages/core" }
-keystone-verify = { git = "https://github.com/deziss/keystone-agents", rev = "ad83c0c6d9caad5a2d0ee7faec87c2e60e09c51b", subdirectory = "packages/verify" }
-keystone-voice = { git = "https://github.com/deziss/keystone-agents", rev = "ad83c0c6d9caad5a2d0ee7faec87c2e60e09c51b", subdirectory = "packages/voice" }
-keystone-computer = { git = "https://github.com/deziss/keystone-agents", rev = "ad83c0c6d9caad5a2d0ee7faec87c2e60e09c51b", subdirectory = "packages/computer" }
-keystone-agents = { git = "https://github.com/deziss/keystone-agents", rev = "ad83c0c6d9caad5a2d0ee7faec87c2e60e09c51b", subdirectory = "packages/agents" }
+keystone-core = { git = "https://github.com/deziss/keystone-agents", rev = "f4920579d232edf1af9e41adae46e89c3a50f0b3", subdirectory = "packages/core" }
+keystone-verify = { git = "https://github.com/deziss/keystone-agents", rev = "f4920579d232edf1af9e41adae46e89c3a50f0b3", subdirectory = "packages/verify" }
+keystone-voice = { git = "https://github.com/deziss/keystone-agents", rev = "f4920579d232edf1af9e41adae46e89c3a50f0b3", subdirectory = "packages/voice" }
+keystone-computer = { git = "https://github.com/deziss/keystone-agents", rev = "f4920579d232edf1af9e41adae46e89c3a50f0b3", subdirectory = "packages/computer" }
+keystone-agents = { git = "https://github.com/deziss/keystone-agents", rev = "f4920579d232edf1af9e41adae46e89c3a50f0b3", subdirectory = "packages/agents" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dezent"]

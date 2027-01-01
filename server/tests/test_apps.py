@@ -4,20 +4,19 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from typing import Any
 from uuid import uuid4
 
 import httpx
 import pytest
-from fastapi import FastAPI, Request
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI
 from keystone.testing.serving import running
 from mcp.server.fastmcp import FastMCP
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from conftest import browser, settings_for
+from conftest import browser, calling_model, settings_for
 from dezent.asgi import create
 from dezent.database import Database
 
@@ -50,42 +49,6 @@ def shop() -> ASGIApp:
     return NeedsKey(server.streamable_http_app())
 
 
-def model() -> FastAPI:
-    """Calls the app's tool once in a chat, then repeats what it said."""
-    app = FastAPI()
-
-    @app.post("/v1/chat/completions")
-    async def complete(request: Request) -> Any:
-        asked = await request.json()
-        messages = asked["messages"]
-        results = [str(m["content"]) for m in messages if m["role"] == "tool"]
-        offered = [t["function"]["name"] for t in asked.get("tools", [])]
-        stock = next((name for name in offered if "count_stock" in name), None)
-        message: dict[str, Any] = {"role": "assistant", "content": f"The shop said: {results[-1] if results else '-'}"}
-        reason = "stop"
-        if stock and not results:
-            function = {"name": stock, "arguments": "{}"}
-            called = {"index": 0, "id": f"call_{uuid4().hex}", "type": "function", "function": function}
-            message = {"role": "assistant", "content": None, "tool_calls": [called]}
-            reason = "tool_calls"
-        head = {"id": "x", "created": 1, "model": asked["model"]}
-        usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
-        if not asked.get("stream"):
-            return {**head, "object": "chat.completion", "usage": usage,
-                    "choices": [{"index": 0, "message": message, "finish_reason": reason}]}
-
-        def lines() -> Iterator[str]:
-            chunk = {**head, "object": "chat.completion.chunk"}
-            for delta, end in ((message, None), ({}, reason)):
-                choice = {"index": 0, "delta": delta, "finish_reason": end}
-                yield f"data: {json.dumps({**chunk, 'choices': [choice]})}\n\n"
-            yield f"data: {json.dumps({**chunk, 'choices': [], 'usage': usage})}\n\ndata: [DONE]\n\n"
-
-        return StreamingResponse(lines(), media_type="text/event-stream")
-
-    return app
-
-
 @pytest.fixture(scope="module")
 async def shop_url() -> AsyncIterator[str]:
     async with running(shop()) as url:
@@ -94,7 +57,7 @@ async def shop_url() -> AsyncIterator[str]:
 
 @pytest.fixture(scope="module")
 async def studio(database_url: str) -> AsyncIterator[FastAPI]:
-    async with running(model()) as url:
+    async with running(calling_model("count_stock")) as url:
         with pytest.MonkeyPatch.context() as env:
             env.setenv("DEZENT_MODEL_BASE_URL", f"{url}/v1")
             env.setenv("DEZENT_MODEL_API_KEY", "none")
@@ -184,7 +147,7 @@ async def test_the_model_is_asked_no_faster_than_said(
     """However it is asked, every call waits for the same turn: three at 60 a minute take about two seconds."""
     monkeypatch.setenv("DEZENT_MODEL_CONTEXT", "262000")
     monkeypatch.setenv("DEZENT_MODEL_RPM", "60")
-    async with running(model()) as url:
+    async with running(calling_model("count_stock")) as url:
         monkeypatch.setenv("DEZENT_MODEL_BASE_URL", f"{url}/v1")
         made = create(settings_for(database_url, login="dev"))
         models = made.state.api.state.keystone.models
