@@ -12,6 +12,7 @@ import { Notes } from '@/parts/notes';
 import { Away, Jobs, Needs, Todos } from '@/parts/pages';
 import { Projects } from '@/parts/projects';
 import { Requests } from '@/parts/requests';
+import { Skills, TeamSkills } from '@/parts/skills';
 import { Settings } from '@/shell/settings';
 import { Shell } from '@/shell/shell';
 import { Button, Empty } from '@/ui';
@@ -36,6 +37,7 @@ const at = (path: string, component: FunctionComponent) => createRoute({ getPare
 const PAGES: [string, FunctionComponent][] = [
   ['chats', AllChats], ['jobs', Jobs], ['away', Away],
   ['folder', Folder], ['notes', Notes], ['todos', Todos], ['projects', Projects], ['needs', Needs], ['requests', Requests],
+  ['skills', TeamSkills], ['yours', Skills],
 ];
 /** The studio is fetched when somebody opens it: most people only chat. Each page has one thing of it open, or none (`$name`). */
 const STUDIO: [string, () => Promise<{ default: FunctionComponent }>][] = [
@@ -53,7 +55,7 @@ export const router = createRouter({
     login,
     inside.addChildren([
       at('/', Chat), at('/chat/$chat', Chat), ...PAGES.map(([page, component]) => at(PATHS[page], component)), ...studio, testRun,
-      at('/library', () => <Navigate to={PATHS.folder} replace />), at('/settings', Settings), at('/settings/$page', Settings), at('$', Nowhere),
+      at('/library', () => <Navigate to={PATHS.folder} replace />), at('/settings', Settings), at('/settings/skills', () => <Navigate to={PATHS.yours} replace />), at('/settings/$page', Settings), at('$', Nowhere),
     ]),
   ]),
 });

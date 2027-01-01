@@ -27,6 +27,9 @@ export function AppForm({ of: app, close, saved }: { of?: App; close: () => void
     if (app) return;
     // the name of another preset goes, one that was typed stays
     if (!form.name || PRESETS.some(one => one.id === form.name)) set({ name: p.id === 'any' ? '' : p.id });
+    // a hosted app has its address; a preset without one keeps what was typed, or the last preset's address goes
+    if (p.url) set({ url: p.url });
+    else if (preset?.url && form.url === preset.url) set({ url: '' });
   };
   const fail = (e: unknown) => {
     if (!(e instanceof Refused)) return setErrors({ top: why(e) });
