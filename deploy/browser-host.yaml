@@ -1,0 +1,28 @@
+# For a run of Dezent on a machine's own host rather than in compose, with the browsers of compose.browser.yaml: the folders
+# of the places are host folders, which Dezent sees as DEZENT_BROWSER_FOLDER. Used by CI and by a try on one machine.
+#
+#   BROWSER_DIR=/srv/places BROWSER_IMAGE=dezent-browser:local COMPOSE_FILE=compose.yaml:compose.browser.yaml:deploy/browser-host.yaml \
+#     docker compose up -d browser-1 commands-1
+#
+# BROWSER_DIR holds 1/ and 2/, each with browser, net and commands folders, open to everybody (the browser's account is
+# another one than the server's). Nothing is kept there once a place is given back.
+services:
+  browser-1:
+    image: ${BROWSER_IMAGE:-dezent-browser:local}
+    pull_policy: never
+  commands-1:
+    image: ${BROWSER_IMAGE:-dezent-browser:local}
+    pull_policy: never
+  browser-2:
+    image: ${BROWSER_IMAGE:-dezent-browser:local}
+    pull_policy: never
+  commands-2:
+    image: ${BROWSER_IMAGE:-dezent-browser:local}
+    pull_policy: never
+volumes:
+  browser-1: {driver_opts: {type: none, device: "${BROWSER_DIR:?}/1/browser", o: bind}}
+  net-1: {driver_opts: {type: none, device: "${BROWSER_DIR:?}/1/net", o: bind}}
+  commands-1: {driver_opts: {type: none, device: "${BROWSER_DIR:?}/1/commands", o: bind}}
+  browser-2: {driver_opts: {type: none, device: "${BROWSER_DIR:?}/2/browser", o: bind}}
+  net-2: {driver_opts: {type: none, device: "${BROWSER_DIR:?}/2/net", o: bind}}
+  commands-2: {driver_opts: {type: none, device: "${BROWSER_DIR:?}/2/commands", o: bind}}

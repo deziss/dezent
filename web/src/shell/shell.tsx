@@ -13,6 +13,7 @@ import { useAlerts } from '@/parts/alerts';
 import { Call } from '@/parts/call';
 import { Private } from '@/parts/chat';
 import { useChatMenu, useRename } from '@/parts/chats';
+import { Held } from '@/parts/held';
 import { Find, type Spot } from '@/parts/find';
 import { Button, Edge, Empty, Icon, Menu, Safe, Views } from '@/ui';
 import { Asks } from '@/ui/ask';
@@ -81,6 +82,7 @@ export function Shell() {
       <div className="relative flex min-w-0 flex-1">
         <main className={cn('relative flex min-w-0 flex-1 flex-col', panels.open && 'max-lg:hidden lg:min-w-[22rem]')}>
           <Bar open={() => setMenu(true)} chat={page === 'chat'} first={panels.open ? undefined : first} />
+          <Held />
           {error && page === 'chat' ? <Empty>{why(error)}<br /><Button className="mt-4" onClick={() => void refetch()}>Try again</Button></Empty>
             : <Safe key={page}><InViews id={page}><Outlet /></InViews></Safe>}
         </main>

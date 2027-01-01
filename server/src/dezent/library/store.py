@@ -213,18 +213,31 @@ class Store:
                 await conn.execute("DELETE FROM dezent.library_pieces WHERE item = %s", (item,))
             return taken
 
-    async def delete(self, owner: UUID, item: UUID) -> str | None:
+    async def by_address(self, owner: UUID, address: str) -> DictRow | None:
+        """The newest item that was watched from this address (`watch`), if the library holds one that could be read."""
+        return await self.db.row(
+            f"SELECT {ITEM} FROM dezent.library_items WHERE owner = %s AND source = 'browser' "
+            "AND source_address = %s AND status <> 'failed' ORDER BY added_at DESC LIMIT 1",
+            (owner, address),
+        )
+
+    async def drop_path(self, owner: UUID, item: UUID) -> None:
+        """The file is gone; the item stays, with its details and thumbnail."""
+        await self.db.do("UPDATE dezent.library_items SET path = NULL WHERE owner = %s AND id = %s", (owner, item))
+
+    async def delete(self, owner: UUID, item: UUID) -> tuple[bool, str | None]:
+        """Whether the item was there, and the file it had (None once its file was dropped)."""
         row = await self.db.row(
             "DELETE FROM dezent.library_items WHERE owner = %s AND id = %s RETURNING path", (owner, item)
         )
-        return str(row["path"]) if row else None
+        return row is not None, (str(row["path"]) if row and row["path"] is not None else None)
 
     async def delete_all(self, owner: UUID) -> list[str]:
         async with self.db.connection() as conn:
             rows = await (
                 await conn.execute("DELETE FROM dezent.library_items WHERE owner = %s RETURNING path", (owner,))
             ).fetchall()
-        return [str(r["path"]) for r in rows]
+        return [str(r["path"]) for r in rows if r["path"] is not None]
 
     async def search_words(
         self,

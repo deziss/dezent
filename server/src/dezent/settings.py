@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
@@ -69,6 +69,18 @@ class Settings(BaseSettings):
     library_quota_gb: float = Field(default=20.0, gt=0)
     """What each person's library may hold, in gigabytes."""
 
+    browser: Literal["", "ready"] = ""
+    """`ready`: a video is watched in a browser that stands ready (compose.browser.yaml), and its recording goes to the
+    library. Empty: off, and nothing of it is loaded (`DEZENT_BROWSER`)."""
+    browsers: int = Field(default=2, ge=1, le=8)
+    """How many browsers watch at once (`DEZENT_BROWSERS`). compose.browser.yaml starts two."""
+    browser_folder: str = "/run/computers"
+    """Where this server sees the folders that compose.browser.yaml gives it (`DEZENT_BROWSER_FOLDER`): the default fits
+    that file."""
+    browser_networks: Annotated[tuple[str, ...], NoDecode] = ()
+    """Private networks that the browsers may reach, such as a site of your own on one (`DEZENT_BROWSER_NETWORKS`, with
+    commas, e.g. 10.2.0.0/16). Every other private address stays refused."""
+
     login: Literal["oidc", "dev"] = "oidc"
     """`dev`: whoever opens the page is the admin. Only on this machine."""
     oidc_issuer: str = ""
@@ -104,6 +116,16 @@ class Settings(BaseSettings):
         usual: str = cls.model_fields[str(info.field_name)].default
         return given.strip() or usual
 
+    @field_validator("browser_networks", mode="before")
+    @classmethod
+    def _networks(cls, given: object) -> object:
+        return tuple(n.strip() for n in given.split(",") if n.strip()) if isinstance(given, str) else given
+
+    @field_validator("browser", mode="before")
+    @classmethod
+    def _browser(cls, given: object) -> object:
+        return given.strip().lower() if isinstance(given, str) else given
+
     @field_validator("vision_model", "hearing_model", "embedding_model")
     @classmethod
     def _model_name(cls, given: str) -> str:
@@ -130,6 +152,16 @@ class Settings(BaseSettings):
         if len(key.get_secret_value()) < 32:
             raise ValueError("must have 32 characters or more: make one with `openssl rand -base64 32`")
         return key
+
+    @field_validator("browser_networks")
+    @classmethod
+    def _private_networks(cls, given: tuple[str, ...]) -> tuple[str, ...]:
+        for net in given:
+            try:
+                ip_network(net, strict=False)
+            except ValueError as exc:
+                raise ValueError(f"DEZENT_BROWSER_NETWORKS has {net!r}: give networks such as 10.2.0.0/16") from exc
+        return given
 
     @model_validator(mode="after")
     def _sound(self) -> Self:

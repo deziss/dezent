@@ -9,6 +9,8 @@ export class Refused extends Error {
     readonly fix?: string | null,
     /** The problems of a refusal that lists them (422): each with where it is. */
     readonly problems: { where: string; message: string; code?: string }[] = [],
+    /** The sites a refusal asks the person about (`watch.site`). */
+    readonly sites: string[] = [],
   ) {
     super(reason);
   }
@@ -45,13 +47,14 @@ export async function send(path: string, { method, json, body, headers, signal }
   }
   if (answer.ok) return answer;
   if (answer.status === 401 && path !== '/me') signedOut();
-  const said: { code?: unknown; reason?: unknown; fix?: unknown; problems?: unknown } | undefined = (await answer.json().catch(() => null))?.detail;
+  const said: { code?: unknown; reason?: unknown; fix?: unknown; problems?: unknown; sites?: unknown } | undefined = (await answer.json().catch(() => null))?.detail;
   throw new Refused(
     answer.status,
     typeof said?.code === 'string' ? said.code : 'http',
     typeof said?.reason === 'string' ? said.reason : `The server answered with an error (${answer.status}).`,
     typeof said?.fix === 'string' ? said.fix : null,
     Array.isArray(said?.problems) ? said.problems.filter(isProblem).map(p => ({ where: String(p.where ?? ''), message: p.message, ...(typeof p.code === 'string' && { code: p.code })})) : [],
+    Array.isArray(said?.sites) ? said.sites.filter((s): s is string => typeof s === 'string') : [],
   );
 }
 

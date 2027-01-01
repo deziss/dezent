@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import itertools
 import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -225,3 +226,23 @@ def test_the_reading_answer_is_read_from_its_one_object() -> None:
     assert parse("[1, 2]") is None
     assert parse('{"answer": "no"}') is None
     assert parse('{"title": "kept", "unknown": 1}') is not None
+
+
+def _colour(picture: Path) -> str:
+    """The colour of a picture of one colour."""
+    small = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-vf", "scale=1:1", "-f", "rawvideo",
+                            "-pix_fmt", "rgb24", "pipe:1"], capture_output=True, check=True).stdout
+    return "white" if min(small) > 150 else ("red", "lime", "blue")[max(range(3), key=lambda i: small[i])]
+
+
+async def test_each_scene_is_seen_where_frames_are_rare_and_scenes_change_between_the_samples(tmp_path: Path) -> None:
+    """As a browser or a phone records a slideshow: a frame only where the picture changes, at 4.2, 5.3 and 6.3 s."""
+    clip = tmp_path / "slides.webm"
+    scenes = [("red", 4.2), ("lime", 1.1), ("blue", 1.0), ("white", 2.0)]
+    inputs = [a for c, d in scenes for a in ("-f", "lavfi", "-i", f"color=c={c}:s=160x90:r=10:d={d}")]
+    ffmpeg(*inputs, "-filter_complex", "[0][1][2][3]concat=n=4:v=1:a=0,mpdecimate[v]", "-map", "[v]",
+           "-fps_mode", "vfr", "-c:v", "libvpx", str(clip))
+    times = media.pick_frames(await media.samples(clip, 6.4))
+    shown = [_colour(await media.frame(clip, at, tmp_path / f"{at}.jpg")) for at in times]
+    assert list(zip(times, shown, strict=True)) == [(0.0, "red"), (4.5, "lime"), (5.5, "blue"), (6.5, "white")]
+    assert _colour(await media.frame(clip, 4.1, tmp_path / "before.jpg")) == "red"  # not the next one

@@ -414,7 +414,7 @@ class Library:
             "summary": row["summary"],
             "tags": list(row["tags"] or []),
             "read_with": row["read_with"] or {},
-            "file": f"/api/library/items/{item}/file",
+            "file": f"/api/library/items/{item}/file" if row["path"] is not None else None,
             "thumb": f"/api/library/items/{item}/thumb",
         }
         if found is not None:
@@ -535,6 +535,8 @@ class Library:
         row = await self.store.item(owner, item)
         if row is None:
             return None
+        if row["path"] is None:
+            raise _gone(404)
         return self.folder / row["path"], row["media_type"]
 
     async def thumb(self, owner: UUID, item: UUID) -> Path | None:
@@ -543,6 +545,8 @@ class Library:
             return None
         out = self.folder / str(owner) / "thumbs" / f"{item}.jpg"
         if not out.is_file():
+            if row["path"] is None:  # the file is gone, and no thumbnail was made before it: there is none now
+                return None
             out.parent.mkdir(parents=True, exist_ok=True)
             at = 0.0 if row["kind"] == "picture" else min(1.0, (row["seconds"] or 0.0) / 2)
             try:
@@ -556,16 +560,29 @@ class Library:
         row = await self.store.item(owner, item)
         if row is None or row["status"] == "reading":
             return False
+        if row["path"] is None:
+            raise _gone(409)
         ok = await self.store.again(owner, item, fresh=row["status"] in ("done", "partly"))
         self.wake()
         return ok
 
     async def delete(self, owner: UUID, item: UUID) -> bool:
-        rel = await self.store.delete(owner, item)
-        if rel is None:
-            return False
-        self._remove(owner, rel, item)
-        return True
+        there, rel = await self.store.delete(owner, item)
+        if rel is not None:
+            self._remove(owner, rel, None)
+        (self.folder / str(owner) / "thumbs" / f"{item}.jpg").unlink(missing_ok=True)
+        return there
+
+    async def drop_file(self, owner: UUID, item: UUID) -> None:
+        """Delete the file of an item that was read, keeping the item, its details and its thumbnail. Nothing once the
+        file is gone already."""
+        row = await self.store.item(owner, item)
+        if row is None or row["path"] is None:
+            return
+        with contextlib.suppress(MediaError, OSError):  # the thumbnail is made now, while the file is there
+            await self.thumb(owner, item)
+        await self.store.drop_path(owner, item)
+        self._remove(owner, str(row["path"]), None)
 
     async def delete_all(self, owner: UUID) -> int:
         paths = await self.store.delete_all(owner)
@@ -603,6 +620,15 @@ def _too_big(size: int, used: int, quota: int, limit: int | None = None) -> Refu
     if used + size > quota:
         return Refused(413, "library.quota", "the library is full: remove something or ask for a bigger quota")
     return Refused(413, "library.too_big", f"a video may be {media.VIDEO_BYTES // (1024 * 1024)} MB at most")
+
+
+def _gone(status: int) -> Refused:
+    return Refused(
+        status,
+        "library.gone",
+        "the recording was deleted after it was read: its details and thumbnail are kept",
+        fix="watch the page again for a new recording",
+    )
 
 
 def _format(kind: str, head: bytes) -> tuple[str, str]:

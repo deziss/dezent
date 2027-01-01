@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dezent"
-version = "0.7.0"
+version = "0.8.0"
 description = "The server of Dezent: sign-in, people and the studio around a keystone-agents project."
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12,<3.14"
@@ -34,11 +34,11 @@ dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8", "mypy>=1.13"]
 # PyPI has a keystone-core of somebody else. Every keystone package comes from our fork, at one commit, and never by its
 # name alone. All five must name the same commit.
 [tool.uv.sources]
-keystone-core = { git = "https://github.com/deziss/keystone-agents", rev = "4208485dc0fd3184406080aab33093f4a1200d86", subdirectory = "packages/core" }
-keystone-verify = { git = "https://github.com/deziss/keystone-agents", rev = "4208485dc0fd3184406080aab33093f4a1200d86", subdirectory = "packages/verify" }
-keystone-voice = { git = "https://github.com/deziss/keystone-agents", rev = "4208485dc0fd3184406080aab33093f4a1200d86", subdirectory = "packages/voice" }
-keystone-computer = { git = "https://github.com/deziss/keystone-agents", rev = "4208485dc0fd3184406080aab33093f4a1200d86", subdirectory = "packages/computer" }
-keystone-agents = { git = "https://github.com/deziss/keystone-agents", rev = "4208485dc0fd3184406080aab33093f4a1200d86", subdirectory = "packages/agents" }
+keystone-core = { git = "https://github.com/deziss/keystone-agents", rev = "d28108d093074e7fece33ec98d2b6424f58fe176", subdirectory = "packages/core" }
+keystone-verify = { git = "https://github.com/deziss/keystone-agents", rev = "d28108d093074e7fece33ec98d2b6424f58fe176", subdirectory = "packages/verify" }
+keystone-voice = { git = "https://github.com/deziss/keystone-agents", rev = "d28108d093074e7fece33ec98d2b6424f58fe176", subdirectory = "packages/voice" }
+keystone-computer = { git = "https://github.com/deziss/keystone-agents", rev = "d28108d093074e7fece33ec98d2b6424f58fe176", subdirectory = "packages/computer" }
+keystone-agents = { git = "https://github.com/deziss/keystone-agents", rev = "d28108d093074e7fece33ec98d2b6424f58fe176", subdirectory = "packages/agents" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dezent"]
@@ -56,6 +56,8 @@ ignore = ["S101", "RUF001", "RUF002", "RUF003"]
 "tests/**" = ["S"]
 # the library's SQL is built from fixed fragments only; every value goes in as a parameter
 "src/dezent/library/store.py" = ["S608"]
+# the same for the watch tables: fixed fragments, and every value goes in as a parameter
+"src/dezent/watch/store.py" = ["S608"]
 
 [tool.mypy]
 python_version = "3.12"
