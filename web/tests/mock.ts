@@ -175,7 +175,8 @@ async function watchAnswer(from: IncomingMessage, to: ServerResponse, method: st
   if (path === '/computer' && method === 'GET') return done({ running: true, hand, shows: hand === 'person', desks: [] });
   if (path === '/computer/hand') return (hand = (await body(from)).to === 'person' ? 'person' : 'agent'), done({ hand });
   // there is no screen to show here: the page says that the picture was lost
-  if (path === '/computer/view') return done({ path: '/api/computer/nothing' });
+  if (path === '/computer/view') return done({ path: '/computer/nothing' });
+  if (path === '/library/sources' && method === 'GET') return done({ apps: [], sources: [] });
   if (path === '/library/items' && method === 'GET') return done({ items: library, next: null, counts: { done: library.length }, bytes: 4_200_000, most_bytes: 5_000_000_000, models: { vision: 'default', hearing: null, embedding: null } });
   const item = /^\/library\/items\/([^/]+)(\/thumb)?$/.exec(path);
   if (item && method === 'GET') {
