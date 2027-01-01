@@ -9,7 +9,7 @@ they did and what it cost.
 | Part | What it does |
 |---|---|
 | Chat | Talk to your agents, with sources, files and approvals |
-| Agents | Build and change agents in the browser, with versions and rollback, or start from one of 31 ready-made roles ([more](docs/agents.md)) |
+| Agents | Build and change agents in the browser, with versions and rollback, or start from one of 32 ready-made roles ([more](docs/agents.md)) |
 | Apps | Connect your apps as tools, and choose which agent may use what ([more](docs/apps.md)) |
 | Runs | Every run with its steps, failures, tokens and cost |
 | Tests | Saved questions, run against a draft or an earlier version; if you want, one must pass them to be saved ([more](docs/tests.md)) |

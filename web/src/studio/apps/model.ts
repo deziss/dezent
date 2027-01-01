@@ -263,5 +263,9 @@ export const PRESETS: Preset[] = [
     id: 'hugging-face', name: 'Hugging Face', path: '/mcp', url: 'https://huggingface.co/mcp', placeholder: 'https://huggingface.co/mcp',
     note: 'Hosted by Hugging Face. The key is a token with the role read.',
   },
+  {
+    id: 'dezent-files', name: 'Files on a computer', path: '/mcp', placeholder: 'http://127.0.0.1:8769/mcp',
+    note: 'dezent-files, on the computer whose files are organized. Run dezent-files init there, then dezent-files serve. The key is the one init printed. Folders are given at init; it moves and trashes only inside them.',
+  },
   { id: 'any', name: 'Any MCP server', placeholder: 'https://tools.example.org/mcp', note: 'A server that speaks MCP over HTTP. Give its key if it wants one.' },
 ];

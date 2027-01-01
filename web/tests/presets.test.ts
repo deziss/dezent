@@ -21,7 +21,7 @@ const parts = (o: { tools?: string[]; mcp?: [string, boolean][]; skills?: [strin
 const listed = (...names: string[]) => ({ agents: names.map(name => ({ name })), lasting: true }) as unknown as Listed;
 
 test('every preset has a name, a label and a description of one sentence', () => {
-  expect(ALL.length).toBe(31);
+  expect(ALL.length).toBe(32);
   const names = ALL.map(p => p.name);
   expect(new Set(names).size).toBe(names.length);
   for (const p of ALL) {
@@ -37,7 +37,7 @@ test('every preset has a name, a label and a description of one sentence', () =>
 
 test('the groups have the number of presets the plan gives', () => {
   const count = (g: string) => ALL.filter(p => p.group === g).length;
-  expect([count('build'), count('operate'), count('data'), count('business'), count('creative')]).toEqual([10, 5, 3, 6, 7]);
+  expect([count('build'), count('operate'), count('data'), count('business'), count('creative')]).toEqual([10, 6, 3, 6, 7]);
 });
 
 test('each prompt is about 120 to 220 words, and says what it asks first and what it must not claim', () => {
@@ -220,4 +220,14 @@ test('a template skill is added switched off, and the gallery says so', () => {
 
 test('the gallery shows the examples of a preset as questions people can ask', () => {
   for (const p of ALL) expect(p.examples.every(q => q.trim().endsWith('?') || q.trim().endsWith('.')), p.name).toBe(true);
+});
+
+test('the file organizer works without its app: it is said to need one, and its test cases do not need it', () => {
+  const p = ALL.find(x => x.name === 'file_organizer')!;
+  expect(p.apps).toEqual(['dezent-files']);
+  const none = fitOf(p, parts(), listed(), []);
+  expect(none.app).toBeNull();
+  expect(getsOf(p, none)).toContain('Would help: dezent-files. Connect it under Apps.');
+  expect(presetSuite(p).cases.length).toBe(p.cases.length);
+  expect(presetDoc(p, { app: null, scopes: [], tools: p.tools, skills: [] }).mcp).toBeUndefined();
 });
