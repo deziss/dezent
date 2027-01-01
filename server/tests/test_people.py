@@ -98,7 +98,7 @@ async def test_an_admin_of_the_environment_always_gets_back_in(client: httpx.Asy
 async def test_the_tables_are_made_once_by_many(database_url: str) -> None:
     many = [Database(database_url) for _ in range(4)]
     await asyncio.gather(*(d.open() for d in many))
-    assert [r["nr"] for r in await many[0].rows("SELECT nr FROM dezent.migration ORDER BY nr")] == [1, 2, 3]
+    assert [r["nr"] for r in await many[0].rows("SELECT nr FROM dezent.migration ORDER BY nr")] == [1, 2, 3, 4]
     await asyncio.gather(*(d.close() for d in many))
 
 

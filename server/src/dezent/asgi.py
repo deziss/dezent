@@ -21,8 +21,8 @@ from dezent.bench.store import Store
 from dezent.database import Database
 from dezent.extras import studio_changes
 from dezent.library.routes import library_routes
-from dezent.library.sources import Sources, sources_routes
 from dezent.library.service import Library
+from dezent.library.sources import Sources, sources_routes
 from dezent.oidc import Provider
 from dezent.people import People
 from dezent.routes import people_routes
