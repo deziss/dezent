@@ -218,8 +218,8 @@ def test_the_template_has_blanks() -> None:
 
 def test_search_off_adds_nothing_and_on_adds_the_service_and_the_tool() -> None:
     file = STUDIO / "keystone.yaml"
-    assert search_changes(file, "") is None
-    changes = search_changes(file, "http://searx:8080")
+    assert search_changes(file.parent, "") is None
+    changes = search_changes(file.parent, "http://searx:8080")
     assert changes is not None
     assert changes["web"] == {"search": {"provider": "searxng", "url": "http://searx:8080"}}
     tools = changes["agents"]["assistant"]["tools"]

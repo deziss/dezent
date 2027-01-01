@@ -17,11 +17,11 @@ ASSISTANT = "assistant"
 WEB_TOOL = "web_search"
 
 
-def search_changes(file: Path, url: str) -> dict[str, Any] | None:
+def search_changes(studio: Path, url: str) -> dict[str, Any] | None:
     """What `load_project` adds to keystone.yaml when search is on; None when it is off."""
     if not url:
         return None
-    data = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+    data = yaml.safe_load((studio / "keystone.yaml").read_text(encoding="utf-8")) or {}
     tools = list(data["agents"][ASSISTANT]["tools"])
     return {"web": {"search": {"provider": "searxng", "url": url}},
             "agents": {ASSISTANT: {"tools": [*tools, WEB_TOOL]}}}
