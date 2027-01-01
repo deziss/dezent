@@ -43,8 +43,9 @@ its address, and paste its key as the **Key**. All of them only read until you a
 
 1. On GitHub, make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Choose
    the repositories and give read permissions only.
-2. In Dezent, choose **GitHub** and paste the token as the **Key**. The address is `https://api.githubcopilot.com/mcp/`.
-3. To be offered only tools that read, use `https://api.githubcopilot.com/mcp/readonly` as the address.
+2. In Dezent, choose **GitHub** and paste the token as the **Key**. The address is
+   `https://api.githubcopilot.com/mcp/readonly`, which offers only tools that read.
+3. To let agents write as well, give the token write permissions and use `https://api.githubcopilot.com/mcp/`.
 
 ## Connect Grafana
 

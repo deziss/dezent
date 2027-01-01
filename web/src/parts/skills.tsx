@@ -9,6 +9,7 @@ import {
   conflicted, mentioned, newestTeam, OWN, readSkills, teamKeyOf, textOf, useStarters, useTeam, type Reading, type Starter, type TeamSkill,
 } from '@/lib/data/skills';
 import { useCan, useDo } from '@/lib/data';
+import { useWho } from '@/studio/agents/who';
 import { Area, Button, Empty, Field, Icon, Lines, OnOff, Page, Sure } from '@/ui';
 import { Group, Set } from './settings';
 
@@ -99,6 +100,7 @@ export function TeamSkills() {
   const can = useCan();
   const builder = can('agent_editing');
   const client = useQueryClient();
+  const who = useWho();
   const { data, error } = useTeam(can('skills'));
   const starters = useStarters(builder);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
@@ -149,14 +151,14 @@ export function TeamSkills() {
             ) : (
               <Set key={s.name} name={s.name} say={s.when}>
                 <span className="flex flex-wrap items-center gap-3 text-[12.5px] text-quiet">
-                  <span>{s.on ? 'On' : 'Off'} · <Source source={s.source} /> · changed {new Date(s.changed_at).toLocaleDateString()}{s.changed_by && ` by ${s.changed_by}`}</span>
-                  {builder ? (
+                  <span>{s.on ? 'On' : 'Off'} · <Source source={s.source} /> · changed {new Date(s.changed_at).toLocaleDateString()}{s.changed_by && ` by ${who(s.changed_by)}`}</span>
+                  {builder && (
                     <span className="flex items-center gap-1">
                       <Icon name={`Change ${s.name}`} onClick={() => setEditing(s.name)}><PencilIcon /></Icon>
                       <Sure name={`Delete ${s.name}`} icon={<Trash2Icon />} say="Delete" go={() => remove(s)} />
                       <OnOff name={`Use ${s.name}`} on={s.on} set={on => onOff(s, on)} />
                     </span>
-                  ) : <span>{s.on ? 'On' : 'Off'}</span>}
+                  )}
                 </span>
               </Set>
             ))}

@@ -21,7 +21,10 @@ yourself. It asks other search engines and gives the answers to the assistant, w
 
 The SearXNG runs with no port of its own: only Dezent reaches it. Its settings are in
 [`deploy/searxng/settings.yml`](../deploy/searxng/settings.yml). They allow the JSON answer Dezent reads and switch off
-SearXNG's own rate limiter, as Dezent asks for a few searches at a time. `SEARXNG_SECRET` is optional.
+SearXNG's own rate limiter, as Dezent asks for a few searches at a time. It makes itself a new secret at each start.
+
+Wikipedia, Wikidata and OpenStreetMap ask every searcher for a way to be reached, so SearXNG leaves them out until you
+set `SEARXNG_CONTACT_URL` in `.env` (a page or a `mailto:` address). Those services see it.
 
 ## Turn it off
 

@@ -248,8 +248,8 @@ export const PRESETS: Preset[] = [
     note: 'From milbakman 1.1. Start it with ./milvus.sh mcp. The key is its MILBAKMAN_MCP_TOKEN.',
   },
   {
-    id: 'github', name: 'GitHub', path: '/mcp/', url: 'https://api.githubcopilot.com/mcp/', placeholder: 'https://api.githubcopilot.com/mcp/',
-    note: 'Hosted by GitHub. The key is a fine-grained personal access token. For reading only, use the address https://api.githubcopilot.com/mcp/readonly.',
+    id: 'github', name: 'GitHub', path: '/mcp/readonly', url: 'https://api.githubcopilot.com/mcp/readonly', placeholder: 'https://api.githubcopilot.com/mcp/readonly',
+    note: 'Hosted by GitHub. The key is a fine-grained personal access token. This address only reads; https://api.githubcopilot.com/mcp/ also writes.',
   },
   {
     id: 'grafana', name: 'Grafana', path: '/mcp', placeholder: 'http://grafana-mcp.internal:8000/mcp',

@@ -11,7 +11,7 @@ const ending = (name: string) => name.split('.').pop()!.toLowerCase();
 const PICTURE: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
 const READ = new Set(['xlsx', 'xlsm', 'xls', 'xlsb', 'ods', 'csv', 'tsv', 'docx', 'pptx', 'log', 'html', 'htm']);
 /** Shown letter by letter, with the lines they have. */
-const PLAIN = new Set(['txt', 'py', 'js', 'ts', 'sh', 'sql', 'json', 'yaml', 'yml', 'toml', 'css', 'xml', 'r']);
+const PLAIN = new Set(['txt', 'py', 'js', 'ts', 'sh', 'sql', 'json', 'yaml', 'yml', 'toml', 'css', 'xml', 'r', 'tsx', 'jsx', 'go', 'rs', 'tf', 'srt', 'vtt']);
 export const isPicture = (name: string) => ending(name) in PICTURE;
 /** Whether a file can be looked at here. */
 export const canShow = (name: string) => isPicture(name) || READ.has(ending(name)) || PLAIN.has(ending(name)) || ['pdf', 'md'].includes(ending(name));

@@ -52,7 +52,11 @@ export async function newestTeam(name: string): Promise<TeamSkill | undefined> {
 }
 /** A refusal that a change was made on a newer revision: 409. */
 export const conflicted = (e: unknown) => e instanceof Refused && e.status === 409;
-export const teamKeyOf = (queries: QueryClient) => void queries.invalidateQueries({ queryKey: TEAM_KEY });
+/** After a change: the list, and what the agent form offers. */
+export const teamKeyOf = (queries: QueryClient) => {
+  void queries.invalidateQueries({ queryKey: TEAM_KEY });
+  void queries.invalidateQueries({ queryKey: ['agent-parts'] });
+};
 
 /** The limits of a person's own skills. Team skills have the larger limits the server gives. */
 export const OWN = { name: 80, when: 300, text: 6000 } as const;

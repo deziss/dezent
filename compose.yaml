@@ -18,8 +18,10 @@ services:
     image: docker.io/searxng/searxng:2026.12.29-66aa12c6f
     profiles: [search]
     restart: unless-stopped
+    # a new secret at each start: nothing signed with it has to outlive the container
+    entrypoint: ["/bin/sh", "-c", "SEARXNG_SECRET=$$(head -c 32 /dev/urandom | base64) exec /usr/local/searxng/entrypoint.sh"]
     environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET:-}
+      SEARXNG_CONTACT_URL: ${SEARXNG_CONTACT_URL:-}
     volumes: ["./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro"]
     # no ports: nothing outside the compose network reaches it
 
