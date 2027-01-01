@@ -14,6 +14,8 @@ import { Area, Button, Empty, Lines, Page, Pills, Sure } from '@/ui';
 import { LeaveNotice, Notice, useLeaving } from '@/studio/notice';
 import { Figure } from '@/ui/figure';
 import { Form } from './form';
+import { CopyForm } from './copy';
+import { clearSeed, seedOf } from './seed';
 import { blank, fromRaw, problemsByField, same, tidy, toRaw } from './draft';
 import { KIND_WORDS, SOURCE_WORDS } from './list';
 import { Problems, Tag } from './parts';
@@ -38,7 +40,7 @@ export default function AgentEditor({ name }: { name: string }) {
     return <Page title={name} back={back}>{parts.error ? <Empty>{why(parts.error)}</Empty> : <Lines />}</Page>;
   }
   return (
-    <Editing key={name} name={name} saved={spec.data ?? null} parts={parts.data} served={!!served.data?.some(a => a.name === name)} />
+    <Editing key={name} name={name} saved={spec.data ?? null} seed={spec.data ? undefined : seedOf(name)} parts={parts.data} served={!!served.data?.some(a => a.name === name)} />
   );
 }
 
@@ -53,16 +55,19 @@ const start = (saved: One | null): Base => (saved ? { version: saved.version, do
 interface Props {
   name: string;
   saved: One | null;
+  /** A document handed over for an agent that is not saved yet: it is the draft, and the base is empty. */
+  seed?: Doc;
   parts: Parts;
   served: boolean;
 }
 
-function Editing({ name, saved, parts, served }: Props) {
+function Editing({ name, saved, seed, parts, served }: Props) {
   const to = useNavigate();
   const act = useDo();
   const [base, setBase] = useState<Base>(() => start(saved));
-  const [draft, setDraft] = useState<Doc>(base.doc);
-  const [raw, setRaw] = useState(() => toRaw(base.doc));
+  const [draft, setDraft] = useState<Doc>(() => seed ?? base.doc);
+  const [raw, setRaw] = useState(() => toRaw(seed ?? base.doc));
+  const [copying, setCopying] = useState(false);
   const [rawError, setRawError] = useState<string | null>(null);
   const [view, setView] = useState<View>('form');
   const [checked, setChecked] = useState<Checked | null>(null);
@@ -137,6 +142,7 @@ function Editing({ name, saved, parts, served }: Props) {
       setKept(null);
       setConflict(false);
       setNeedsTests(null);
+      clearSeed(name);
       toast(`Saved. This is version ${fresh.version} and it is used from the next question on.`);
       void client.invalidateQueries({ predicate: q => ['specs', 'spec', 'versions', 'agent-parts'].includes(String(q.queryKey[0])) });
       if (!served) void client.invalidateQueries({ queryKey: ['agents'] });
@@ -227,6 +233,7 @@ function Editing({ name, saved, parts, served }: Props) {
             </span>
           </Notice>
         )}
+        {copying && <CopyForm doc={draft} close={() => setCopying(false)} />}
         {by.get('') && <Problems list={by.get('') ?? []} />}
         <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-end gap-2 bg-ground/95 py-2 backdrop-blur max-sm:static max-sm:bg-transparent">
           <label className="grid min-w-0 flex-1 basis-48 gap-1 text-[12.5px] text-quiet">What changed, for the history (optional)
@@ -235,6 +242,7 @@ function Editing({ name, saved, parts, served }: Props) {
           </label>
           <div className="flex flex-wrap items-center gap-2">
             {dirty && <Button look="quiet" small onClick={() => void act(async () => discard())}>Discard changes</Button>}
+            {summary && <Button look="line" small onClick={() => setCopying(v => !v)} aria-expanded={copying}>Make a copy</Button>}
             <Button look="line" disabled={!served || dirty} title={!served ? 'People can talk to agents that are served. Save it first.' : dirty ? 'Save first, so that the chat uses this version' : undefined} onClick={talk}>
               <MessageSquareIcon /> Talk to it
             </Button>

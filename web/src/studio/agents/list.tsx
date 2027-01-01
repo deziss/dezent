@@ -5,10 +5,13 @@ import { useState } from 'react';
 import { why } from '@/lib/api';
 import { useSpecList, type Summary } from '@/lib/data/specs';
 import { cn, count, when } from '@/lib/format';
-import { Button, Empty, Field, Lines, Page, Row, Search } from '@/ui';
+import { Button, Empty, Field, Lines, Page, Pills, Row, Search } from '@/ui';
 import { Figure } from '@/ui/figure';
 import { Tag } from './parts';
+import { Gallery } from './Gallery';
 import { Starters } from './Starters';
+import { GROUPS, groupOf, groupWord, type Group } from './presets';
+import { NAME } from './draft';
 import { useWho } from './who';
 
 /** The words for each kind, as people read them. */
@@ -21,9 +24,11 @@ export function AgentList() {
   const { data, error } = useSpecList();
   const [words, setWords] = useState('');
   const [adds, setAdds] = useState(false);
+  const [group, setGroup] = useState<Group | 'all'>('all');
   const agents = data?.agents ?? [];
   const find = words.trim().toLowerCase();
-  const shown = agents.filter(a => !find || `${a.label} ${a.name} ${a.description} ${a.kind ?? ''}`.toLowerCase().includes(find));
+  const inGroup = (a: Summary) => group === 'all' || groupOf(a.name, labelsOf(a)) === group;
+  const shown = agents.filter(a => inGroup(a) && (!find || `${a.label} ${a.name} ${a.description} ${a.kind ?? ''} ${groupWord(groupOf(a.name, labelsOf(a)) ?? 'build')}`.toLowerCase().includes(find)));
   return (
     <Page title="Agents" buttons={!adds && data && <Button look="solid" onClick={() => setAdds(true)}><PlusIcon /> New agent</Button>}>
       <p className="max-w-[62ch] text-pretty text-quiet">
@@ -33,14 +38,16 @@ export function AgentList() {
         <div className="grid gap-5">
           <New close={() => setAdds(false)} taken={agents.map(a => a.name)} />
           <Starters listed={data} />
+          <Gallery listed={data} />
         </div>
       )}
       {error ? <Empty>{why(error)}</Empty> : !data ? <Lines /> : (
         <section aria-label="Agents" className="grid gap-3">
-          {agents.length > 6 && <Search type="search" aria-label="Search agents" placeholder="Search by name, words or kind" value={words} onChange={e => setWords(e.target.value)} />}
+          {agents.length > 6 && <Pills name="Groups of agents" of={[['all', 'All groups'], ...GROUPS.map(g => [g.id, g.label] as [string, string])]} value={group} go={id => setGroup(id as Group | 'all')} />}
+          {agents.length > 6 && <Search type="search" aria-label="Search agents" placeholder="Search by name, words, kind or group" value={words} onChange={e => setWords(e.target.value)} />}
           <p className="nums border-b pb-2 text-[12.5px] text-quiet">{count(agents.length, 'agent')}{!data.lasting && ' · changes last only until the server restarts'}</p>
           {!agents.length && <Empty>No agent yet. Start one with “New agent”.</Empty>}
-          {agents.length > 0 && !shown.length && <p className="py-6 text-center text-quiet">No agent has these words.</p>}
+          {agents.length > 0 && !shown.length && <p className="py-6 text-center text-quiet">No agent has these words in this group.</p>}
           <ul>{shown.map(a => <One key={a.name} of={a} />)}</ul>
         </section>
       )}
@@ -48,10 +55,14 @@ export function AgentList() {
   );
 }
 
+/** The labels of an agent, when the list carries them; the group is read from them. */
+const labelsOf = (a: Summary): unknown => (a as Summary & { labels?: unknown }).labels;
+
 function One({ of: a }: { of: Summary }) {
   const to = useNavigate();
   const who = useWho();
   const problems = a.set_aside.length;
+  const group = groupOf(a.name, labelsOf(a));
   return (
     <Row
       icon={<Figure of={a.name} still size={20} />}
@@ -61,6 +72,7 @@ function One({ of: a }: { of: Summary }) {
       under={
         <p className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-quiet')}>
           <span>{a.kind ? KIND_WORDS[a.kind] ?? a.kind : 'Kind not set'}</span>
+          {group && <span>{groupWord(group)}</span>}
           <span>{SOURCE_WORDS[a.source]}</span>
           <span className="nums">{a.version ? `Version ${a.version}` : 'Version from the files'}</span>
           {a.changed_at && <span>Changed {when(a.changed_at)} by {who(a.changed_by)}</span>}
