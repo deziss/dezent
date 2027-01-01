@@ -3,18 +3,19 @@
 An agent studio for your own apps: build AI agents, connect them to the software you already run, and see what
 they did and what it cost.
 
-> **Status: early (0.5).** Made for a small team on one server. Settings and tables may still change between
+> **Status: early (0.6).** Made for a small team on one server. Settings and tables may still change between
 > versions: read the [release notes](https://github.com/deziss/dezent/releases) and back up before you update.
 
 | Part | What it does |
 |---|---|
 | Chat | Talk to your agents, with sources, files and approvals |
-| Agents | Build and change agents in the browser, with versions and rollback, or start from one of 31 ready-made roles ([more](docs/agents.md)) |
+| Agents | Build and change agents in the browser, with versions and rollback, or start from one of 32 ready-made roles ([more](docs/agents.md)) |
 | Apps | Connect your apps as tools, and choose which agent may use what ([more](docs/apps.md)) |
 | Runs | Every run with its steps, failures, tokens and cost |
 | Tests | Saved questions, run against a draft or an earlier version; if you want, one must pass them to be saved ([more](docs/tests.md)) |
 | Skills | Ways of working that agents follow: team and your own, ready-made ones, and import with a check first ([more](docs/skills.md)) |
 | Search | Optional web search for the assistant, with SearXNG you run yourself ([more](docs/search.md)) |
+| Files | Files on your own Linux or Windows computer: find, organize, trash and undo, in folders you choose ([more](docs/files.md)) |
 | Media | Optional pictures, video, voices and music, after your yes each time; not tried on a real service yet ([more](docs/media.md)) |
 
 It runs on [keystone-agents](https://github.com/deziss/keystone-agents), a Python library for teams of agents.
