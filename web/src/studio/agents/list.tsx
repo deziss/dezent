@@ -99,7 +99,7 @@ function New({ close, taken }: { close: () => void; taken: string[] }) {
       void to({ to: '/agents/$name', params: { name: clean } });
     }}>
       <label className="grid gap-1 font-medium">Name of the new agent
-        <Field autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="loan_clerk" className="font-normal" aria-invalid={!!problem} aria-describedby="new-name-help" />
+        <Field autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="sales" className="font-normal" aria-invalid={!!problem} aria-describedby="new-name-help" />
       </label>
       <p id="new-name-help" className={cn('text-[12.5px] text-pretty', problem ? 'text-bad' : 'text-quiet')}>
         {problem || 'Its name cannot be changed later. Nothing is saved until you save the agent.'}

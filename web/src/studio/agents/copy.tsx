@@ -23,7 +23,7 @@ export function CopyForm({ doc, close }: { doc: Doc; close: () => void }) {
       void to({ to: '/agents/$name', params: { name: clean } });
     }}>
       <label className="grid gap-1 font-medium">Name of the copy
-        <Field autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="loan_clerk_2" className="font-normal" aria-invalid={!!problem} aria-describedby="copy-name-help" />
+        <Field autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="sales_2" className="font-normal" aria-invalid={!!problem} aria-describedby="copy-name-help" />
       </label>
       <p id="copy-name-help" className={cn('text-[12.5px] text-pretty', problem ? 'text-bad' : 'text-quiet')}>
         {problem || 'The copy opens in the editor with this agent’s settings. Nothing is saved until you save it.'}

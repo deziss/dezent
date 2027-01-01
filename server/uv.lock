@@ -440,11 +440,11 @@ requires-dist = [
     { name = "cryptography", specifier = ">=44" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.28" },
-    { name = "keystone-agents", extras = ["server", "storage", "mcp", "files", "web", "artifacts", "connectors"], git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fagents&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868" },
-    { name = "keystone-computer", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcomputer&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868" },
-    { name = "keystone-core", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcore&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868" },
-    { name = "keystone-verify", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fverify&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868" },
-    { name = "keystone-voice", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fvoice&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868" },
+    { name = "keystone-agents", extras = ["server", "storage", "mcp", "files", "web", "artifacts", "connectors"], git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fagents&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9" },
+    { name = "keystone-computer", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcomputer&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9" },
+    { name = "keystone-core", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcore&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9" },
+    { name = "keystone-verify", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fverify&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9" },
+    { name = "keystone-voice", git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fvoice&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3" },
     { name = "pydantic-settings", specifier = ">=2.10" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10" },
@@ -820,7 +820,7 @@ wheels = [
 [[package]]
 name = "keystone-agents"
 version = "0.1.0"
-source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fagents&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868#a6ae2ad3af77245d1fdedbba0b63a01e909a9868" }
+source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fagents&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9#0de714b66a4d5de4b9f512444f2a8ae9e898fce9" }
 dependencies = [
     { name = "deepagents" },
     { name = "httpx" },
@@ -887,7 +887,7 @@ web = [
 [[package]]
 name = "keystone-computer"
 version = "0.1.0"
-source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcomputer&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868#a6ae2ad3af77245d1fdedbba0b63a01e909a9868" }
+source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcomputer&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9#0de714b66a4d5de4b9f512444f2a8ae9e898fce9" }
 dependencies = [
     { name = "keystone-core", extra = ["containers"] },
     { name = "langchain" },
@@ -899,7 +899,7 @@ dependencies = [
 [[package]]
 name = "keystone-core"
 version = "0.1.0"
-source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcore&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868#a6ae2ad3af77245d1fdedbba0b63a01e909a9868" }
+source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fcore&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9#0de714b66a4d5de4b9f512444f2a8ae9e898fce9" }
 dependencies = [
     { name = "httpx" },
     { name = "langchain" },
@@ -918,7 +918,7 @@ containers = [
 [[package]]
 name = "keystone-verify"
 version = "0.1.0"
-source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fverify&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868#a6ae2ad3af77245d1fdedbba0b63a01e909a9868" }
+source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fverify&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9#0de714b66a4d5de4b9f512444f2a8ae9e898fce9" }
 dependencies = [
     { name = "keystone-core" },
     { name = "langchain" },
@@ -931,7 +931,7 @@ dependencies = [
 [[package]]
 name = "keystone-voice"
 version = "0.1.0"
-source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fvoice&rev=a6ae2ad3af77245d1fdedbba0b63a01e909a9868#a6ae2ad3af77245d1fdedbba0b63a01e909a9868" }
+source = { git = "https://github.com/deziss/keystone-agents?subdirectory=packages%2Fvoice&rev=0de714b66a4d5de4b9f512444f2a8ae9e898fce9#0de714b66a4d5de4b9f512444f2a8ae9e898fce9" }
 dependencies = [
     { name = "babel" },
     { name = "httpx" },
