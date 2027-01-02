@@ -38,7 +38,9 @@ The library needs `ffmpeg` and `ffprobe`. The Dockerfile installs them.
 
 - Pictures are turned upright and made at most 2048 pixels on the long side, without their metadata. A screenshot more
   than three times as high as wide is cut into overlapping parts, at most 12.
-- Videos: a frame at each change of scene and at least one every 10 seconds, with near-equal frames left out, at most 60.
+- Videos: a frame at each change of scene, and one where something new stands in the same scene, such as the next slide
+  or caption: after 1.5 seconds at the soonest, or every 3 seconds while the picture moves. Near-equal frames are left
+  out. At most 60; changes of scene come first. Text shown for a shorter time can be missed.
   Frames reach the model four at a time, each with its second. A still picture gives no new frame, so a 10-second gap
   in it has no frame.
 - Sound: mono 16 kHz, in pieces of up to 30 seconds, cut at a quiet place; silent pieces are not sent. Each piece keeps

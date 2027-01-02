@@ -246,3 +246,36 @@ async def test_each_scene_is_seen_where_frames_are_rare_and_scenes_change_betwee
     shown = [_colour(await media.frame(clip, at, tmp_path / f"{at}.jpg")) for at in times]
     assert list(zip(times, shown, strict=True)) == [(0.0, "red"), (4.5, "lime"), (5.5, "blue"), (6.5, "white")]
     assert _colour(await media.frame(clip, 4.1, tmp_path / "before.jpg")) == "red"  # not the next one
+
+
+def _with_text(words: int, ground: int = 90) -> np.ndarray:
+    """A sample with a line of text on it, as light cells in one row: a different row for each number."""
+    sample = np.full((media.GRID[1], media.GRID[0]), ground, np.uint8)
+    sample[4 + 3 * words, 5:45] = 200
+    return sample
+
+
+def test_the_next_slide_on_the_same_ground_is_seen() -> None:
+    found = [_with_text(n).tobytes() for n in (1, 2, 3) for _ in range(8)]  # four seconds each
+    assert media.pick_frames(found) == [0.0, 4.0, 8.0]
+
+
+def test_text_over_moving_pictures_is_seen() -> None:
+    rng = np.random.default_rng(3)
+    found = []
+    for i in range(48):  # 24 seconds, another text every four, and a part of the picture that never stands still
+        sample = _with_text(i // 8)
+        sample[24:34, 20:40] = rng.integers(60, 120, (10, 20), dtype=np.uint8)
+        found.append(sample.tobytes())
+    times = media.pick_frames(found)
+    assert {int(t // 4) for t in times} == set(range(6))
+    assert len(times) <= 24 / media.MOVING_S + 1 + 24 / media.EVERY_S  # and the look every ten seconds
+
+
+def test_small_news_never_push_out_a_change_of_scene() -> None:
+    found = []
+    for scene in range(40):  # 40 scenes of eight seconds, each with four texts
+        found += [_with_text(n, 40 if scene % 2 else 120).tobytes() for n in range(4) for _ in range(4)]
+    times = media.pick_frames(found)
+    assert len(times) == media.FRAMES
+    assert {8.0 * n for n in range(40)} <= set(times)

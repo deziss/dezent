@@ -602,7 +602,7 @@ class Library:
         have."""
         total = pictures
         for seconds in videos:
-            frames = min(media.FRAMES, max(1, math.ceil(seconds / media.EVERY_S)))
+            frames = min(media.FRAMES, max(1, math.ceil(seconds * media.SAMPLE_FPS)))
             total += math.ceil(frames / BATCH) + math.ceil(seconds / 30) + 1
         return total
 
