@@ -25,6 +25,17 @@ services:
     volumes: ["./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro"]
     # no ports: nothing outside the compose network reaches it
 
+  # A voice for read-aloud and live calls, on with `docker compose --profile voice up`. Dezent finds it at
+  # DEZENT_SPEECH_URL. About 4 GB of disk and 1.5 GB of memory; no graphics card is needed.
+  speech:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.4.0-amd64
+    profiles: [voice]
+    restart: unless-stopped
+    environment: {OMP_NUM_THREADS: 6, MKL_NUM_THREADS: 6}   # with more than it gets, it is slower than speech
+    cpus: 6
+    mem_limit: 3g
+    # no ports: nothing outside the compose network reaches it
+
   db:
     image: postgres:18-alpine
     restart: unless-stopped

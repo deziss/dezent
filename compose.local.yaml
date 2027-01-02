@@ -10,5 +10,7 @@ services:
       DEZENT_URL: http://localhost:7400
       DEZENT_HOST: 127.0.0.1
       DEZENT_DATABASE_URL: postgresql://dezent:${POSTGRES_PASSWORD:?set it in .env}@127.0.0.1:7433/dezent
+  speech:
+    ports: ["127.0.0.1:7434:8880"]   # DEZENT_SPEECH_URL=http://127.0.0.1:7434/v1
   db:
     ports: ["127.0.0.1:7433:5432"]

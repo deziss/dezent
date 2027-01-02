@@ -647,7 +647,7 @@ async def test_the_tool_asks_nothing_when_nobody_waits_and_answers_from_the_libr
         assert "Nobody is there" in text
         await agree(client)
         text, result = await watch_tools.watch_video([LINK.format(6)], _context(owner, keystone).runtime, minutes=1)
-        assert "the item, with its source address" in text, text
+        assert "the item. Cite it by its link" in text, text
         assert "the library" in text
         assert result.get("result_ids")
         assert asked == []

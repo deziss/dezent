@@ -163,11 +163,16 @@ class Library:
                 return found, False
             try:
                 probed = await media.probe(tmp)
+                if kind == "video" and not probed.seconds and head.startswith(media.WEBM):
+                    await media.remux(tmp, ready := tmp.with_suffix(".whole.part"))  # recorded in a browser: no length
+                    os.replace(ready, tmp)
+                    size, probed = tmp.stat().st_size, await media.probe(tmp)
                 width, height, seconds = media.check(probed, kind)
             except MediaError as exc:
                 raise Refused(422, "library.unreadable", exc.message, fix=exc.fix) from exc
         except BaseException:
             tmp.unlink(missing_ok=True)
+            tmp.with_suffix(".whole.part").unlink(missing_ok=True)
             raise
         media_type, ext = _format(kind, head)
         item = uuid4()
@@ -433,6 +438,17 @@ class Library:
                 for p in pieces
             ],
         }
+
+    async def until_read(self, owner: UUID, item: UUID, seconds: float) -> dict[str, Any] | None:
+        """The item once it has been read, or as it is after so many seconds."""
+        end = asyncio.get_running_loop().time() + seconds
+        while True:
+            row = await self.store.item(owner, item)
+            if row is None:
+                return None
+            if row["status"] not in ("waiting", "reading") or asyncio.get_running_loop().time() > end:
+                return await self.detail(owner, item)
+            await asyncio.sleep(0.5)
 
     async def listing(
         self,

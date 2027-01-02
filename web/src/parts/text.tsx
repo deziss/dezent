@@ -5,6 +5,7 @@ import Markdown, { type ExtraProps } from 'react-markdown';
 import gfm from 'remark-gfm';
 import { hostOf } from '@/lib/format';
 import { cited } from '@/lib/cited';
+import { withLinks } from '@/lib/library-links';
 import type { Table } from '@/lib/tables';
 import { Icon } from '@/ui';
 import { DataTable } from '@/ui/table';
@@ -48,7 +49,7 @@ function Code({ node, children }: ExtraProps & { children?: ReactNode }) {
 export const Text = memo(function Text({ children }: { children: string }) {
   return (
     <Markdown remarkPlugins={[gfm]} rehypePlugins={[cited]} components={{ a: ({ href, children }) => <Link href={href}>{children}</Link>, img: ({ alt }) => <span className="text-quiet">{alt}</span>, table: TableOf, pre: Code }}>
-      {children}
+      {withLinks(children)}
     </Markdown>
   );
 });

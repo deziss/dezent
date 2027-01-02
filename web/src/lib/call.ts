@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { create } from 'zustand';
 import { call, why } from './api';
 import { main } from './chat';
+import { close, openCamera, whyNot, type Side } from './camera';
 import { config } from './config';
 import type { Ended } from './lasting';
 import type { Face } from './face';
@@ -23,10 +24,13 @@ interface Call {
   level: number;
   /** The call fills the screen; else it is a bar over the chat. */
   whole: boolean;
+  /** What the camera sees, while it is on in this call, and which way it looks. */
+  camera: MediaStream | null;
+  side: Side;
   /** Why the last call ended or did not begin, for a person. */
   ended: string | null;
 }
-const OFF: Call = { state: null, who: { of: '', name: '' }, thread: null, heard: '', said: '', since: 0, muted: false, level: 0, whole: true, ended: null };
+const OFF: Call = { state: null, who: { of: '', name: '' }, thread: null, heard: '', said: '', since: 0, muted: false, level: 0, whole: true, camera: null, side: 'user', ended: null };
 export const useCall = create<Call>(() => OFF);
 const { getState: get, setState: set } = useCall;
 
@@ -43,25 +47,6 @@ const WHY: Record<string, string> = {
   stopping: 'The server restarts. Call again in a moment.',
   failed: 'The call broke off.',
 };
-const RATE = 16_000;
-const MOMENT = 640; // samples: 40 ms
-
-/** Runs beside the page: brings the microphone to 16,000 samples a second, whatever the machine's own rate is. */
-const EAR = `registerProcessor('ear', class extends AudioWorkletProcessor {
-  constructor() { super(); this.out = new Int16Array(${MOMENT}); this.n = 0; this.at = 0; this.sum = 0; this.count = 0 }
-  process([[sound]]) {
-    for (const s of sound ?? []) {
-      this.sum += s; this.count++; this.at += ${RATE} / sampleRate;
-      if (this.at < 1) continue;
-      this.at -= 1;
-      this.out[this.n++] = Math.max(-1, Math.min(1, this.sum / this.count)) * 32767;
-      this.sum = this.count = 0;
-      if (this.n === ${MOMENT}) { this.port.postMessage(this.out.slice().buffer); this.n = 0 }
-    }
-    return true;
-  }
-})`;
-
 let end: ((why?: string) => void) | null = null;
 export const hangUp = () => end?.();
 const KEPT = 'dezent.voice';
@@ -69,10 +54,25 @@ const KEPT = 'dezent.voice';
 export const voice = () => localStorage.getItem(KEPT);
 export const chooseVoice = (name: string) => localStorage.setItem(KEPT, name);
 export const fill = (whole: boolean) => set({ whole });
+/** Switches the camera on, off, or to the other side. The agent sees it only while it is on. */
+export async function look(side: Side | null) {
+  close(get().camera);
+  set({ camera: null });
+  if (!side || !get().state) return;
+  const { since } = get();
+  try {
+    const camera = await openCamera(side);
+    if (!get().state || get().since !== since || get().camera) return close(camera); // the call ended meanwhile
+    camera.getVideoTracks()[0].onended = () => get().camera === camera && set({ camera: null });
+    set({ camera, side });
+  } catch (e) {
+    toast.error(whyNot(e));
+  }
+}
 export const mute = () => set(s => ({ muted: !s.muted, level: 0 }));
 
 /** `who`: as it is shown. In the open chat, else in a new one. */
-export async function startCall(who: Face, agent?: string) {
+export async function startCall(who: Face, agent?: string, seen = false) {
   if (get().state) return;
   const { useIt, keepUp } = main;
   set({ ...OFF, state: 'calls', since: Date.now(), who, thread: useIt.getState().thread });
@@ -88,7 +88,8 @@ export async function startCall(who: Face, agent?: string) {
     line?.close();
     mic?.getTracks().forEach(t => t.stop());
     void sound?.close();
-    const { state, since, thread } = get();
+    const { state, since, thread, camera } = get();
+    close(camera);
     if (thread && state !== 'calls') useCalls.setState(s => ({ [thread]: [...(s[thread] ?? []), { at: new Date().toISOString(), seconds: Math.round((Date.now() - since) / 1000) }].slice(-50) }));
     set({ ...OFF, ended: because ?? null });
   };
@@ -106,9 +107,7 @@ export async function startCall(who: Face, agent?: string) {
     if (over) return mic.getTracks().forEach(t => t.stop());
     set({ thread: there.thread_id });
     sound = new AudioContext();
-    const module = URL.createObjectURL(new Blob([EAR], { type: 'text/javascript' }));
-    await sound.audioWorklet.addModule(module);
-    URL.revokeObjectURL(module);
+    await sound.audioWorklet.addModule('/ear.js');
     if (over) return;
     const ear = new AudioWorkletNode(sound, 'ear', { numberOfOutputs: 0 });
     sound.createMediaStreamSource(mic).connect(ear);
@@ -127,7 +126,9 @@ export async function startCall(who: Face, agent?: string) {
       if (typeof data !== 'string') return mouth.play(data);
       const said = JSON.parse(data) as { type: string; state?: CallState; text?: string; final?: boolean; why?: string; reason?: string; fix?: string | null };
       switch (said.type) {
-        case 'ready': return set({ state: 'listening' });
+        case 'ready':
+          set({ state: 'listening' });
+          return seen ? void look('user') : undefined;
         case 'state':
           set({ state: said.state! });
           return said.state === 'thinking' ? void keepUp(there.thread_id) : undefined;

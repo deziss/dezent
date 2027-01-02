@@ -1,5 +1,5 @@
 /* The line to type in. While an answer is made, what is typed waits in line or goes into the work. */
-import { ArrowUpIcon, AudioLinesIcon, ChevronDownIcon, CornerDownRightIcon, EllipsisIcon, FolderKanbanIcon, PaperclipIcon, PauseIcon, PencilIcon, PlayIcon, PlusIcon, SparklesIcon, SquareIcon, TelescopeIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { ArrowUpIcon, AudioLinesIcon, CameraIcon, ChevronDownIcon, CornerDownRightIcon, EllipsisIcon, FolderKanbanIcon, PaperclipIcon, PauseIcon, PencilIcon, PlayIcon, PlusIcon, SparklesIcon, SquareIcon, TelescopeIcon, Trash2Icon, VideoIcon, XIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { toast } from 'sonner';
@@ -8,11 +8,13 @@ import { main, useChat, useRoom, type Queued } from '@/lib/chat';
 import { depthChoices, firstAgent, RESEARCH, useAgents, useCan, useDepths, useDo, useParts, useResearch } from '@/lib/data';
 import { useFace } from '@/lib/face';
 import { cn, plain, size, words } from '@/lib/format';
+import { kindOf } from '@/lib/media';
 import { usePlace } from '@/lib/nav';
 import { Button, CHOICE, Icon, Menu, useNow, type Choice } from '@/ui';
 import { HelpersLine, lastRun } from './helpers';
 import { useProjects } from './projects';
 import { useSkills } from './skills';
+import { Camera } from './camera';
 import { Dictate } from './voice';
 
 const PATIENCE = 20_000;
@@ -62,10 +64,12 @@ export function Composer({ over }: { over?: boolean }) {
   const face = !thread && !own && with_ ? { of: with_, name: agents.find(a => a.name === with_)?.label ?? '' } : open;
   const [depth, setDepth] = useState<string>();
   const [files, setFiles] = useState<File[]>([]);
+  const [camera, setCamera] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
   const attach = (more: Iterable<File> | null | undefined) => can('files') && setFiles(was => [...was, ...(more ?? [])]);
   const agent = with_ || agents[0]?.name;
   const typed = !!text.trim();
+  const shows = files.some(f => kindOf(f)); // a picture may go without words
   const [at, setAt] = useState(0);
   const [shut, setShut] = useState(false);
   const now = useNow(!!live);
@@ -76,7 +80,7 @@ export function Composer({ over }: { over?: boolean }) {
   }, [thread]);
   useEffect(() => void (ended && toast(ended)), [ended]);
   const send = () => {
-    if (!typed) return;
+    if (!typed && !shows) return;
     const deep = depth === RESEARCH;
     const about = quote && `${quote.split('\n').map(l => `> ${l}`).join('\n')}\n\n`;
     setText('');
@@ -85,7 +89,7 @@ export function Composer({ over }: { over?: boolean }) {
     if (deep) setDepth(undefined); // it is chosen for one question
     void act(async () => {
       try {
-        await ask(about + text, { agent: agent ?? (await firstAgent()), depth, files });
+        await ask(about + (typed ? text : files.length > 1 ? 'What do these show?' : 'What does this show?'), { agent: agent ?? (await firstAgent()), depth, files });
       } catch (e) {
         setText(text); // nothing that was typed or chosen is lost
         setFiles(files);
@@ -96,7 +100,7 @@ export function Composer({ over }: { over?: boolean }) {
     });
   };
   const more: Named[] = [
-    ...(can('files') ? [{ name: 'Add files', say: <><PaperclipIcon /> Add files</>, go: () => pick.current?.click() }] : []),
+    ...(can('files') ? [{ name: 'Add files', say: <><PaperclipIcon /> Add files</>, go: () => pick.current?.click() }, { name: 'Camera', say: <><CameraIcon /> Camera</>, about: 'A photo or a short video.', go: () => setCamera(true) }] : []),
     ...(canSearch ? [{ name: 'Deep research', say: <><TelescopeIcon /> Deep research</>, about: 'Reads many sources over several rounds. Takes a few minutes.', on: depth === RESEARCH, go: () => setDepth(depth === RESEARCH ? undefined : RESEARCH) }] : []),
     ...skills.map((s, i) => ({ name: s.name, head: i ? undefined : 'Use a skill', say: <><SparklesIcon /> {s.name}</>, go: () => (setText(was => `Use my skill “${s.name}”. ${was}`), setTimeout(() => box.current?.focus())) })),
     ...(thread || own ? [] : projects.map((p, i) => ({ name: p.name, head: i ? undefined : 'In a project', say: <><FolderKanbanIcon /> {p.name}</>, on: project?.id === p.id, go: () => main.useIt.setState({ project: project?.id === p.id ? null : { id: p.id, name: p.name } }) }))),
@@ -116,6 +120,7 @@ export function Composer({ over }: { over?: boolean }) {
   return (
     <div className="mx-auto grid w-full max-w-[48rem] grid-cols-1 gap-2 px-4 pb-4" onDragOver={e => e.preventDefault()}>
       {over && can('files') && <div onDragOver={e => e.preventDefault()} onDrop={e => (e.preventDefault(), attach(e.dataTransfer.files))} className="absolute inset-2 z-30 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-ground/90 text-lg font-medium">Drop the files here</div>}
+      {camera && <Camera close={() => setCamera(false)} take={f => attach([f])} />}
       {has('helpers') && <HelpersLine open={panel === 'helpers'} />}
       <InLine />
       <form
@@ -138,7 +143,8 @@ export function Composer({ over }: { over?: boolean }) {
         {files.length > 0 && (
           <ul aria-label="Files that go along" className="col-span-full flex flex-wrap gap-1.5 px-1 pt-1">
             {files.map((f, i) => (
-              <li key={i} className="flex h-8 items-center gap-1.5 rounded-full bg-soft pl-3 text-[12.5px]">
+              <li key={i} className={cn('flex items-center gap-1.5 bg-soft text-[12.5px]', kindOf(f) ? 'h-14 rounded-xl pl-1.5' : 'h-8 rounded-full pl-3')}>
+                {kindOf(f) && <Peek of={f} />}
                 <span className="max-w-48 truncate">{f.name}</span><span className="text-quiet">{size(f.size)}</span>
                 <Icon name={`Leave out ${f.name}`} className="size-8" onClick={() => setFiles(files.filter(o => o !== f))}><XIcon className="size-3.5!" /></Icon>
               </li>
@@ -189,12 +195,15 @@ export function Composer({ over }: { over?: boolean }) {
             {!records && has('voice') && can('calls') && !calls && !live && !typed && (
               <Icon name="Call" onClick={() => void startCall(face, agent)}><AudioLinesIcon /></Icon>
             )}
+            {!records && has('voice') && can('calls') && !calls && !live && !typed && !files.length && (
+              <Icon name="Video call" className="max-sm:hidden" onClick={() => void startCall(face, agent, true)}><VideoIcon /></Icon>
+            )}
             {!records && live && typed && can('steering') && (
               <Icon name="Send it into this answer" onClick={() => void into()}><CornerDownRightIcon /></Icon>
             )}
             {!records && (
               <span className="swap">
-                <Icon name="Ask" type="submit" look="solid" disabled={!typed} data-off={live && !typed ? '' : undefined} inert={!!live && !typed}><ArrowUpIcon /></Icon>
+                <Icon name="Ask" type="submit" look="solid" disabled={!typed && !shows} data-off={live && !typed ? '' : undefined} inert={!!live && !typed}><ArrowUpIcon /></Icon>
                 <Icon name="Stop" look="solid" data-off={live && !typed ? undefined : ''} inert={!(live && !typed)} onClick={() => void act(stop)}><SquareIcon className="size-3! fill-current" /></Icon>
               </span>
             )}
@@ -204,6 +213,18 @@ export function Composer({ over }: { over?: boolean }) {
       <p className="px-4 text-center text-[12.5px] text-quiet empty:hidden max-sm:hidden">{live && typed && 'Enter: next in line. Ctrl Enter: into this answer.'}</p>
     </div>
   );
+}
+
+/** A small look at a picture or video before it is sent. */
+function Peek({ of }: { of: File }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const made = URL.createObjectURL(of);
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [of]);
+  if (!url) return <span className="size-11" />;
+  return kindOf(of) === 'video' ? <video src={url} muted playsInline preload="metadata" className="size-11 rounded-lg object-cover" /> : <img src={url} alt="" className="size-11 rounded-lg object-cover" />;
 }
 
 const WHY: Record<string, string> = {

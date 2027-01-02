@@ -1,4 +1,5 @@
 /* Chats, and what stands beside one. */
+import type { MediaItem } from './media';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { call } from '../api';
@@ -84,6 +85,9 @@ export interface Given {
 /** The files that the person gave a chat. */
 export const useGiven = (thread: string | null) =>
   useQuery({ queryKey: ['given', thread], queryFn: () => call<Given[]>(`/threads/${thread}/attachments`), enabled: !!thread });
+/** The pictures and videos that the person gave a chat: items of their library. */
+export const useShown = (thread: string | null) =>
+  useQuery({ queryKey: ['given', thread, 'pictures'], queryFn: () => call<(MediaItem & { given_at: string })[]>(`/threads/${thread}/pictures`), enabled: !!thread });
 export const useFiles = (thread: string | null) =>
   useQuery({
     queryKey: ['files', thread],

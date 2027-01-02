@@ -1,8 +1,9 @@
 /* One chat: the questions, what is done for them, and the answers. */
 import {
   AlarmClockIcon, ArrowDownIcon, ArrowRightIcon, BellIcon, BookOpenIcon, BotIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, FolderIcon, MessageSquareIcon,
-  PaperclipIcon, PencilIcon, PlugIcon, RotateCcwIcon, ShieldCheckIcon, TriangleAlertIcon, VenetianMaskIcon,
+  PaperclipIcon, PencilIcon, PlayIcon, PlugIcon, RotateCcwIcon, ShieldCheckIcon, TriangleAlertIcon, VenetianMaskIcon,
 } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 import { memo, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useFace } from '@/lib/face';
@@ -10,8 +11,10 @@ import { call } from '@/lib/api';
 import { PAGE, show, useHasBoard } from '@/lib/board';
 import { ask, main, useChat, useJump, useRoom, type Message } from '@/lib/chat';
 import { config } from '@/lib/config';
-import { firstAgent, useAgents, useCan, useDepths, useDo, useGiven, useParts, useWaiting, type Given } from '@/lib/data';
+import { firstAgent, useAgents, useCan, useDepths, useDo, useGiven, useParts, useShown, useWaiting, type Given } from '@/lib/data';
+import type { MediaItem } from '@/lib/data/media';
 import { cn, count, did, lasted, when, words } from '@/lib/format';
+import { clock } from '@/lib/media';
 import { go } from '@/lib/nav';
 import { crew, type Came, type Run } from '@/lib/run';
 import { Area, Button, Empty, Icon, Lines, Menu, useNow } from '@/ui';
@@ -29,6 +32,7 @@ import { showSources } from './sources';
 export function Chat() {
   const { messages, runs, live, loading, problem, thread, waiting } = useChat(useShallow(s => ({ messages: s.messages, runs: s.runs, live: s.live, loading: s.loading, problem: s.problem, thread: s.thread, waiting: s.waiting })));
   const given = useGiven(thread).data;
+  const shown = useShown(thread).data;
   const to = useJump(s => s.to);
   useEffect(() => {
     if (!to || loading || !messages.length) return;
@@ -43,6 +47,10 @@ export function Chat() {
     const before = asked[n - 1]?.at ?? '';
     return [m.id, given?.filter(f => !!m.at && f.added_at <= m.at && f.added_at > before) ?? []];
   })), [asked, given]);
+  const pictures = useMemo(() => new Map(asked.map((m, n) => {
+    const before = asked[n - 1]?.at ?? '';
+    return [m.id, shown?.filter(p => !!m.at && Date.parse(p.given_at) <= Date.parse(m.at) + 1000 && (!before || Date.parse(p.given_at) > Date.parse(before) + 1000)) ?? []];
+  })), [asked, shown]);
   if (!thread) return <Welcome />;
   const last = asked.at(-1);
   return (
@@ -50,7 +58,7 @@ export function Chat() {
       {loading ? <Lines n={4} /> : problem ? <Empty>{problem}</Empty> : messages.map(m => {
         if (m.news) return <News key={m.id} of={m} />;
         if (m.role !== 'user') return null;
-        return <Turn key={m.id} question={m} answer={answerTo(messages, m)} run={runs[m.id]} live={live?.question === m.id} last={m === last} files={files.get(m.id)!} />;
+        return <Turn key={m.id} question={m} answer={answerTo(messages, m)} run={runs[m.id]} live={live?.question === m.id} last={m === last} files={files.get(m.id)!} pictures={pictures.get(m.id)!} />;
       })}
       <Asking />
       <Marked />
@@ -148,7 +156,7 @@ const quoted = (text: string) => {
   return n > 0 ? { quote: lines.slice(0, n).map(l => l.slice(2)).join('\n'), text: lines.slice(n).join('\n').trim() } : { quote: '', text };
 };
 /** One question with its answer. It is drawn again only when it changes itself, not with each word of another. */
-const Turn = memo(function Turn({ question, answer, run, live, last, files }: { question: Message; answer?: Message; run?: Run; live: boolean; last: boolean; files: Given[] }) {
+const Turn = memo(function Turn({ question, answer, run, live, last, files, pictures }: { question: Message; answer?: Message; run?: Run; live: boolean; last: boolean; files: Given[]; pictures: MediaItem[] }) {
   const text = answer?.content ?? run?.answer?.text;
   const place = useRecord(question.id, !!run || live);
   const { again } = useRoom();
@@ -166,6 +174,7 @@ const Turn = memo(function Turn({ question, answer, run, live, last, files }: { 
     <article ref={place} data-turn={question.id} data-answer={answer?.id} className="grid grid-cols-1 gap-4">
       {edit === undefined ? (
         <div className="group grid max-w-[85%] justify-items-end gap-1 justify-self-end">
+          {pictures.length > 0 && <ul aria-label="Pictures of this question" className="flex flex-wrap justify-end gap-1.5">{pictures.map(p => <li key={p.id}><Shown of={p} /></li>)}</ul>}
           {files.length > 0 && <ul aria-label="Files of this question" className="flex flex-wrap justify-end gap-1.5">{files.map(f => (
             <li key={f.id}><button disabled={!has('board')} onClick={() => show(`given:${f.id}`)} className="flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-[12.5px] hover:border-quiet/45"><PaperclipIcon className="size-4 text-quiet" /><span className="max-w-56 truncate">{f.name}</span></button></li>
           ))}</ul>}
@@ -203,6 +212,15 @@ const Turn = memo(function Turn({ question, answer, run, live, last, files }: { 
     </article>
   );
 });
+/** A picture or video that went along with a question. It opens in the library. */
+function Shown({ of: p }: { of: MediaItem }) {
+  return (
+    <Link to="/library/media/$item" params={{ item: p.id }} title={p.title ?? p.name} className="relative block overflow-hidden rounded-xl border bg-soft">
+      <img src={p.thumb} alt={p.title ?? p.name} loading="lazy" className="h-36 max-w-60 min-w-20 object-cover" />
+      {p.kind === 'video' && <span className="nums absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[12.5px] text-white"><PlayIcon className="size-3 fill-current" /> {clock(p.seconds)}</span>}
+    </Link>
+  );
+}
 /** What it did last, while it works on. */
 function Lately({ run }: { run: Run }) {
   const all = [...new Map(run.steps.filter(s => s.ended && s.ok !== false).map(s => [did(s.tool, s.args), s])).keys()];

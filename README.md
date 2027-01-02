@@ -17,6 +17,7 @@ they did and what it cost.
 | Search | Optional web search for the assistant, with SearXNG you run yourself ([more](docs/search.md)) |
 | Files | Files on your own Linux or Windows computer: find, organize, trash and undo, in folders you choose ([more](docs/files.md)) |
 | Media | Optional pictures, video, voices and music, after your yes each time; not tried on a real service yet ([more](docs/media.md)) |
+| Voice and camera | Speak your question, send a photo or video from the camera, and talk with an agent in a live call that can see your camera ([more](docs/voice.md)) |
 | Library | Screenshots and saved videos read into the database, picture and sound, and searched by people and agents ([more](docs/library.md)) |
 | Watch | A video of a web page, played in a browser of the server and kept in the library; off unless you turn it on ([more](docs/watch.md)) |
 
