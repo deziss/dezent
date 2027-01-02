@@ -77,6 +77,9 @@ MERGE_SHAPE = (
 )
 
 
+READ_OUT = "Write out every text and number that can be read in these pictures, as it stands there, and nothing else."
+
+
 class Timed(BaseModel):
     model_config = ConfigDict(extra="ignore")
     text: str = ""
@@ -313,6 +316,18 @@ class Eyes:
             return await model.ainvoke(messages, config={"tags": [TAG_NOSTREAM]})
 
         reply = await self.calls.ask(call, person=owner)
+        return THINK.sub("", str(reply.content)).strip()
+
+    async def read_out(self, owner: str, jpegs: Sequence[bytes]) -> str:
+        """Every text and number in the pictures, at once: somebody waits for it."""
+        model = self.models.get(None)
+        content = look_content([("A picture:", jpeg) for jpeg in jpegs], question=READ_OUT)
+
+        async def call() -> Any:
+            await self.paced.turn()
+            return await model.ainvoke([HumanMessage(content=content)], config={"tags": [TAG_NOSTREAM]})
+
+        reply = await calls_for(self.models, None).ask(call, person=owner)
         return THINK.sub("", str(reply.content)).strip()
 
     async def look(self, owner: str, parts: Sequence[tuple[str, bytes]], question: str) -> str:
