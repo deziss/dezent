@@ -54,7 +54,12 @@ class Settings(BaseSettings):
     speech_key: SecretStr = SecretStr("")
     speech_model: str = "tts-1"
     speech_voice: str = "alloy"
+    """One voice for all, or one for each language: `en:af_heart,hi:hf_alpha`."""
+    languages: Annotated[tuple[str, ...], NoDecode] = ("en",)
+    """What people speak here, as codes with commas: only these are heard (`DEZENT_LANGUAGES`)."""
 
+    model: str = "qwen3.8-flash-next"
+    """The agents' model (`DEZENT_MODEL`), which keystone.yaml reads too."""
     model_base_url: str = "http://localhost:6130/v1"
     """The address of the model server the agents use (`DEZENT_MODEL_BASE_URL`, read by keystone's `main` model too)."""
     model_api_key: SecretStr = SecretStr("none")
@@ -102,6 +107,22 @@ class Settings(BaseSettings):
     @classmethod
     def _none(cls, given: object) -> object:
         return given or None
+
+    @field_validator("languages", mode="before")
+    @classmethod
+    def _codes(cls, given: object) -> object:
+        return tuple(c.strip().lower() for c in given.split(",") if c.strip()) or ("en",) if isinstance(given, str) \
+            else given
+
+    @property
+    def voices(self) -> dict[str, str]:
+        """The voice of each language that has one of its own; empty: one voice for all."""
+        pairs = [one.split(":", 1) for one in self.speech_voice.split(",") if ":" in one]
+        return {code.strip().lower(): name.strip() for code, name in pairs}
+
+    @property
+    def main_voice(self) -> str:
+        return next(iter(self.voices.values()), self.speech_voice)
 
     @field_validator("search_url", "speech_url")
     @classmethod

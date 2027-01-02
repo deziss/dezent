@@ -7,9 +7,11 @@ is exactly as the file says.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import yaml
+from keystone.voice import words
 
 from dezent.settings import Settings
 
@@ -19,6 +21,22 @@ VISION_MODEL = "library-vision"
 """The agent everybody talks to; it gets the tool of each service that is on."""
 FAL, SPEECH = "fal.ai", "speech server"
 """The services by the names a person reads in the question before something is made."""
+
+HINDI = {
+    "working": ["एक क्षण।", "अभी देखते हैं।", "ज़रा रुकिए।"],
+    "still": ["अभी काम चल रहा है।", "इसमें थोड़ा और समय लगेगा।"],
+    "asking": "अब {member} इस पर काम कर रहा है।",
+    "stopped": "ठीक है, काम रोक दिया।",
+    "noted": "ठीक है, इसका ध्यान रखा जाएगा।",
+    "failed": "यह नहीं हो पाया। कारण चैट में लिखा है।",
+    "corrected": "एक सुधार है।",
+    "not_here": "आपके फ़ैसले का इंतज़ार है। कृपया चैट में देखें।",
+    "typed": "पासवर्ड जैसी चीज़ केवल आप लिख सकते हैं। कृपया चैट में लिखें।",
+    "either": "या",
+    "stop": ["रुको", "रुकिए", "बस", "रहने दो", "stop"],
+    "listening": ["हाँ", "ठीक है", "अच्छा", "हम्म", "ओके", "धन्यवाद"],
+}
+"""What a call says by itself in Hindi; keystone has such lines for English, German, French and Spanish."""
 
 
 def studio_changes(settings: Settings) -> dict[str, Any] | None:
@@ -41,6 +59,9 @@ def studio_changes(settings: Settings) -> dict[str, Any] | None:
         changes["features"] = {"browser": True, "screen": True}
         changes["tools"] = {"watch_video": {"import": "dezent.watch.tools:watch_video_tool"}}
         tools.append("watch_video")
+    if voice := _voice(settings):
+        changes["voice"] = voice
+        changes["features"] = {**changes.get("features", {}), "voice": True, "calls": "calls" in voice}
     if settings.vision_model:
         changes["models"] = {VISION_MODEL: {
             "provider": "openai", "model": settings.vision_model, "base_url": settings.model_base_url,
@@ -50,6 +71,31 @@ def studio_changes(settings: Settings) -> dict[str, Any] | None:
     data = yaml.safe_load((settings.studio / "keystone.yaml").read_text(encoding="utf-8")) or {}
     there = data["agents"][ASSISTANT]["tools"]
     return {**changes, "agents": {ASSISTANT: {"tools": [*there, *(t for t in tools if t not in there)]}}}
+
+
+UNSPOKEN = re.compile(rf"{words.ADDRESS.pattern}|\(?/library/media/[\w-]+(?:\?at=\d+)?\)?")
+"""Addresses are not read aloud: the engine knows those of the web, and these are the library's."""
+
+
+def _voice(settings: Settings) -> dict[str, Any] | None:
+    """Speaking in the chat: what people say is heard by `DEZENT_HEARING_MODEL`, answers are read aloud by the speech
+    server. With both, there are live calls."""
+    voice: dict[str, Any] = {}
+    if settings.hearing_model:
+        voice["stt"] = {"provider": "qwen", "base_url": settings.model_base_url, "model": settings.hearing_model,
+                        "api_key": "env:DEZENT_MODEL_API_KEY:-none"}
+    if settings.speech_url:
+        key = {"api_key": "env:DEZENT_SPEECH_KEY"} if settings.speech_key.get_secret_value() else {}
+        voices = settings.voices or dict.fromkeys(settings.languages, settings.speech_voice)
+        voice["tts"] = {"provider": "openai", "base_url": settings.speech_url, "model": settings.speech_model,
+                        "voices": list(dict.fromkeys(voices.values())), "voice": voices, **key}
+    if not voice:
+        return None
+    words.ADDRESS = UNSPOKEN
+    voice["languages"] = list(settings.languages)
+    if len(voice) == 3:
+        voice["calls"] = {"lines": {"hi": HINDI}} if "hi" in settings.languages else {}
+    return voice
 
 
 def _media(settings: Settings) -> dict[str, Any] | None:
@@ -68,5 +114,5 @@ def _media(settings: Settings) -> dict[str, Any] | None:
     if settings.speech_url:
         key = {"api_key": "env:DEZENT_SPEECH_KEY"} if settings.speech_key.get_secret_value() else {}
         providers[SPEECH] = {"kind": "openai", "base_url": settings.speech_url, **key}
-        kinds["voice"] = {"provider": SPEECH, "model": settings.speech_model, "voice": settings.speech_voice}
+        kinds["voice"] = {"provider": SPEECH, "model": settings.speech_model, "voice": settings.main_voice}
     return {"providers": providers, "kinds": kinds} if providers else None

@@ -521,7 +521,7 @@ async function answerTo(from: IncomingMessage, to: ServerResponse) {
     if (more === 'messages') return say(to, { messages: messagesOf(thread), waiting: waitingOf(thread), running: null });
     if (more === 'queue') return say(to, { paused: false, paused_because: null, running: null, items: [], unread: [] });
     if (more === 'runs' && run && runs[thread.run]) return stream(to, runs[thread.run], false);
-    if (more === 'attachments' || more === 'artifacts' || more === 'opened') return say(to, []);
+    if (more === 'attachments' || more === 'artifacts' || more === 'opened' || more === 'pictures') return say(to, []);
   }
   return refuse(to, 404, 'not_found', `The mock server has nothing at ${path}.`);
 }

@@ -4,8 +4,8 @@ Each person can keep screenshots and saved videos in a library. Dezent reads wha
 sound, into the database, and people and agents search it: by words always, and by meaning when an embedding model is
 set.
 
-> **What was tried.** Real models read pictures and a short video made for the test, with English speech and with English
-> and Hindi text on screen. Hindi speech was not tried. A model can misread: for a price or a date that matters, open the
+> **What was tried.** Real models read pictures and short videos made for the test, with English and Hindi text and speech
+> (a computer's voice). English words inside Hindi speech were sometimes misheard. A model can misread: for a price or a date that matters, open the
 > item and look.
 
 ## Turn it on

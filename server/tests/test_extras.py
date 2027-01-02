@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from conftest import STUDIO, browser, calling_model, settings_for
 from dezent.asgi import create, load_studio
 from dezent.database import Database
-from dezent.extras import studio_changes
+from dezent.extras import UNSPOKEN, studio_changes
 
 FAL_KEY, SPEECH_KEY = "fal-key-of-the-team", "speech-key-of-the-team"
 MP3 = b"ID3" + b"0" * 64
@@ -126,3 +126,10 @@ async def test_a_voice_is_made_after_a_yes_and_can_be_played(
                 at = f"/api/threads/{thread}/artifacts/{file['id']}/files/{file['files'][0]['name']}"
                 kept = await http.get(at)
                 assert (kept.content, file["kind"], file["in_chat"]) == (MP3, "voice", False)
+
+
+def test_an_address_of_the_library_is_not_read_aloud() -> None:
+    at = "/library/media/ccbe2495-92b0-407f-9aae-15135e9e4d9c"
+    for said in (f"It costs Rs 480 ({at}?at=12).", f"It costs Rs 480 {at}."):
+        assert UNSPOKEN.sub("", said).replace(" .", ".") == "It costs Rs 480."
+    assert UNSPOKEN.sub("", "See https://one.example/x now") == "See  now"

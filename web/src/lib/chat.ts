@@ -2,6 +2,7 @@
 import { createContext, use } from 'react';
 import { create } from 'zustand';
 import { call, Refused, send, why } from './api';
+import { kindOf } from './media';
 import { go } from './nav';
 import { add, newRun, stopped, type Run, type Waiting } from './run';
 import { events, nameOf, type StreamEvent } from './stream';
@@ -255,7 +256,14 @@ function room() {
     if (own && !get().thread) await call(`/threads/${thread}/own-agent`, { method: 'PUT', json: { agent: own.id } });
     if (project && !get().thread) await call(`/threads/${thread}/binder`, { method: 'PUT', json: { binder: project.id } });
     // the files are there before the question that is about them
-    for (const file of files) await send(`/threads/${thread}/attachments?name=${encodeURIComponent(file.name)}`, { body: file });
+    for (const file of files) {
+      if (!kindOf(file)) await send(`/threads/${thread}/attachments?name=${encodeURIComponent(file.name)}`, { body: file });
+      else { // a picture or a video is kept in the library, and the agent is shown it in this chat
+        const item = await call<{ id: string }>(`/library/items?name=${encodeURIComponent(file.name)}`, { body: file });
+        await call(`/threads/${thread}/pictures/${item.id}`, { method: 'PUT' });
+      }
+    }
+    if (files.length) changed();
     if (get().live && get().thread) return void (await enqueue(said, agent, depth));
     if (!get().thread) {
       set({ ...EMPTY, thread, agent, own, secret });

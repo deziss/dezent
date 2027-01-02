@@ -20,6 +20,7 @@ from dezent.bench.running import Bench
 from dezent.bench.store import Store
 from dezent.database import Database
 from dezent.extras import studio_changes
+from dezent.library.chat import ChatPictures, chat_picture_routes
 from dezent.library.routes import library_routes
 from dezent.library.service import Library
 from dezent.library.sources import Sources, sources_routes
@@ -66,6 +67,8 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
     library = Library(db, keystone, settings, settings.studio / "var" / "library")
     keystone.services["library"] = library  # the library's tools find it through a run's services
     library_routes(api, library)
+    chat_picture_routes(api, ChatPictures(
+        db, keystone, library, sees=settings.vision_model in ("", settings.model)))
     sources = Sources(db, keystone, library)
     sources_routes(api, sources)
     watch = Watch(db, keystone, library, settings)
