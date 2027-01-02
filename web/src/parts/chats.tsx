@@ -46,7 +46,10 @@ export function useChatMenu() {
         ...channels.map(o => ({ say: o.name, on: o.id === inside, go: () => into(c, o.id === inside ? null : o.id) })),
         { say: 'New group…', go: () => void newOne(c) },
       ] }] : []),
-      ...(projects.length ? [{ say: 'Move to a project', of: projects.map(p => ({ say: p.name, go: () => void act(() => call(`/threads/${c.id}/binder`, { method: 'PUT', json: { binder: p.id } }), `It is in “${p.name}” now.`) })) }] : []),
+      ...(projects.length ? [{ say: 'Move to a project', of: [
+        ...projects.map(p => ({ say: p.name, go: () => void act(() => call(`/threads/${c.id}/binder`, { method: 'PUT', json: { binder: p.id } }), `It is in “${p.name}” now.`) })),
+        { say: 'No project', go: () => void act(() => call(`/threads/${c.id}/binder`, { method: 'PUT', json: { binder: null } }), 'It is in no project now.') },
+      ] }] : []),
       c.archived ? { say: 'Bring back', go: () => change(c.id, { archived: false }, 'It stands in the menu again.') } : { say: 'Archive', go: () => away(c) },
       { say: 'Delete', bad: true, go: () => void sure(`Delete “${c.title}”?`, 'It is gone for good.').then(yes => void (yes && remove(c))) },
     ];

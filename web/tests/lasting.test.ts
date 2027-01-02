@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { inOrder, opening } from '../src/lib/lasting';
+import { botOf, inOrder, isAssistant, lastingPath, NOTHING, opening, turnOf, wrote } from '../src/lib/lasting';
 import type { Message } from '../src/lib/chat';
 
 const at = (time: string) => `2026-12-26T${time}:00Z`;
@@ -20,4 +20,16 @@ test('the opening of an answer has no tables and ends with a sentence', () => {
   const long = `${'One short sentence stands here. '.repeat(12)}`;
   expect(opening(long).length).toBeLessThanOrEqual(220);
   expect(opening(long)).toMatch(/\.$/);
+});
+
+test('a lasting chat is known by its id, also after one before it was deleted', () => {
+  expect([botOf('bot-93b770ed49c9'), botOf('bot-93b770ed49c9-2'), botOf('b91d2127e19d')]).toEqual(['93b770ed49c9', '93b770ed49c9', undefined]);
+  expect([isAssistant('assistant'), isAssistant('assistant-3'), isAssistant('assistant-x')]).toEqual([true, true, false]);
+  expect([lastingPath('bot-9-2'), lastingPath('assistant'), lastingPath('b91d2127e19d')]).toEqual(['/own-agents/9/chat', '/assistant', undefined]);
+});
+
+test('what bots write to each other is told from whose turn it is', () => {
+  expect(wrote('Nia: two lines\nof it: here')).toEqual({ name: 'Nia', said: 'two lines\nof it: here' });
+  expect([wrote('Nia is next'), turnOf('Nia is next'), turnOf('Nia: hello')]).toEqual([undefined, 'Nia', undefined]);
+  expect([NOTHING.test('Nothing to tell.'), NOTHING.test('Nothing to tell you but this')]).toEqual([true, false]);
 });

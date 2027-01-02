@@ -2,6 +2,7 @@
 import { createContext, use } from 'react';
 import { create } from 'zustand';
 import { call, Refused, send, why } from './api';
+import { botOf, lastingPath } from './lasting';
 import { kindOf } from './media';
 import { go } from './nav';
 import { add, newRun, stopped, type Run, type Waiting } from './run';
@@ -116,10 +117,12 @@ function room() {
   async function read(thread: string) {
     type Kept = { messages: Message[]; waiting: Waiting[]; running: string | null; incognito?: boolean };
     type Summary = { agent: string; run_id: string | null; status: string | null; own_agent?: string | null };
-    const [kept, summary] = await Promise.all([
-      call<Kept>(`/threads/${thread}/messages`),
-      call<Summary>(`/threads/${thread}`),
-    ]);
+    const path = lastingPath(thread);
+    const lasting = path ? await call<Kept & { thread_id: string; agent: string }>(path) : null;
+    // an earlier one, which was deleted, is read as any other chat
+    const [kept, summary]: [Kept, Summary] = lasting?.thread_id === thread
+      ? [lasting, { agent: lasting.agent, run_id: null, status: null, own_agent: botOf(thread) }]
+      : await Promise.all([call<Kept>(`/threads/${thread}/messages`), call<Summary>(`/threads/${thread}`)]);
     if (get().thread !== thread) return;
     const whose = summary.own_agent;
     if (whose && get().own?.id !== whose)
@@ -127,7 +130,7 @@ function room() {
     // a question that failed before it was begun is kept nowhere
     const problem = !kept.messages.length && summary.status === 'failed' ? 'This question could not be worked on. Please ask it again.' : null;
     set({ messages: kept.messages, waiting: kept.waiting, agent: summary.agent, secret: !!kept.incognito, loading: false, problem });
-    void readQueue(thread);
+    if (kept.messages.length || !lasting) void readQueue(thread);
     const question = kept.messages.findLast(m => m.role === 'user')?.id;
     if (kept.running && !get().live) void attach(thread, kept.running, question ?? kept.running.replace(/^q-/, ''));
   }

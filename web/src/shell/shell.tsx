@@ -1,5 +1,5 @@
 /* What stands around every page: the menu, the bar over it, and what stands beside a chat. */
-import { Outlet } from '@tanstack/react-router';
+import { Link, Outlet } from '@tanstack/react-router';
 import { ChevronDownIcon, MenuIcon, PanelRightIcon, SquarePenIcon } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
@@ -8,12 +8,14 @@ import { main, newChat, openChat, useChat } from '@/lib/chat';
 import { useAgents, useChats, useHere, useWaiting } from '@/lib/data';
 import { useFace } from '@/lib/face';
 import { cn } from '@/lib/format';
-import { beside, go, usePlace } from '@/lib/nav';
+import { botOf, isAssistant } from '@/lib/lasting';
+import { beside, go, PATHS, usePlace } from '@/lib/nav';
 import { useAlerts } from '@/parts/alerts';
 import { Call } from '@/parts/call';
 import { Private } from '@/parts/chat';
 import { useChatMenu, useRename } from '@/parts/chats';
 import { Held } from '@/parts/held';
+import { useProjectOf } from '@/parts/projects';
 import { Find, type Spot } from '@/parts/find';
 import { Button, Edge, Empty, Icon, Menu, Safe, Views } from '@/ui';
 import { Asks } from '@/ui/ask';
@@ -112,12 +114,19 @@ const Toasts = () => (
     actionButton: 'shrink-0 font-semibold text-accent hover:underline', cancelButton: 'shrink-0 text-quiet hover:text-ink' } }} />
 );
 
+/** The project that a chat is in, and the way there. */
+function InProject({ chat }: { chat: string }) {
+  const project = useProjectOf(chat);
+  return project && <Link to={`${PATHS.projects}/$name`} params={{ name: project.id }} className="min-w-0 truncate text-quiet underline-offset-2 hover:text-ink hover:underline max-sm:hidden">in {project.name}</Link>;
+}
+
 /** Over a chat: with whom, how it is called, and what can be done with it. Over other pages only the way to the menu, on a phone. */
 function Bar({ open, chat, first }: { open: () => void; chat: boolean; first?: string }) {
   const thread = useChat(s => s.thread);
   const { data: chats } = useChats();
   const { data: waits } = useWaiting();
   const face = useFace();
+  const own = useChat(s => s.own);
   const works = useChat(s => !!s.live);
   const choices = useChatMenu();
   const row = chats?.find(c => c.id === thread);
@@ -132,8 +141,10 @@ function Bar({ open, chat, first }: { open: () => void; chat: boolean; first?: s
         {chat && thread && (
           <>
             <Figure of={face.of} mood={works ? 'working' : 'idle'} size={20} className="ml-1" />
-            {row && <Menu align="start" choices={choices(row, () => rename(row))}><Button look="quiet" className="min-w-0 shrink px-2 text-ink"><span className="truncate">{row.title}</span><ChevronDownIcon className="size-4! text-quiet" /></Button></Menu>}
-            {face.name && <span className="truncate text-quiet max-sm:hidden">with {face.name}</span>}
+            {row && <Menu align="start" choices={choices(row, () => rename(row))}><Button look="quiet" className="min-w-0 shrink px-2 text-ink"><span className="truncate">{own && botOf(row.id) ? own.name : row.title}</span><ChevronDownIcon className="size-4! text-quiet" /></Button></Menu>}
+            {own ? <Link to={`${PATHS.bots}/$name`} params={{ name: own.id }} className="shrink-0 text-quiet underline-offset-2 hover:text-ink hover:underline">{botOf(thread) ? 'About' : `with ${own.name}`}</Link>
+              : face.name && !isAssistant(thread) && <span className="truncate text-quiet max-sm:hidden">with {face.name}</span>}
+            <InProject chat={thread} />
           </>
         )}
       </div>

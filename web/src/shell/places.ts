@@ -1,6 +1,6 @@
 /* Every place of the app: the sections of the menu with their pages, and the pages of the settings. */
 import {
-  ActivityIcon, AlarmClockIcon, AppWindowIcon, BellIcon, BrainIcon, FlaskConicalIcon, GaugeIcon, GlobeIcon, InboxIcon, LibraryIcon, MessageSquareIcon, PlugIcon, SettingsIcon, ShieldCheckIcon,
+  ActivityIcon, AlarmClockIcon, AppWindowIcon, BellIcon, BotIcon, HeadsetIcon, BrainIcon, FlaskConicalIcon, FolderKanbanIcon, GaugeIcon, GlobeIcon, InboxIcon, LibraryIcon, MessageSquareIcon, PlugIcon, SettingsIcon, ShieldCheckIcon,
   SlidersHorizontalIcon, SparklesIcon, UsersIcon, WaypointsIcon, type LucideIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -34,6 +34,9 @@ export interface Section {
 export const NEEDS: Section = { name: 'Needs you', Icon: InboxIcon, places: [{ id: 'needs', name: 'Needs you', view: 'Waiting', part: 'needs' }, { id: 'requests', name: 'Requests', part: 'requests' }] };
 export const SECTIONS: Section[] = [
   { name: 'Chat', Icon: MessageSquareIcon, places: [{ id: 'chat', name: 'New chat' }], words: 'ask' },
+  { name: 'Assistant', Icon: HeadsetIcon, places: [{ id: 'assistant', name: 'Assistant', part: 'assistant' }], words: 'background work lasting chat' },
+  { name: 'Bots', Icon: BotIcon, places: [{ id: 'bots', name: 'Bots', part: 'bots' }], words: 'own group chat teammate' },
+  { name: 'Projects', Icon: FolderKanbanIcon, places: [{ id: 'projects', name: 'Projects', part: 'projects' }], words: 'instructions files chats together' },
   { name: 'Agents', Icon: WaypointsIcon, places: [{ id: 'agents', name: 'Agents', needs: 'agent_editing' }] },
   { name: 'Skills', Icon: SparklesIcon, places: [{ id: 'skills', name: 'Team', part: 'skills' }, { id: 'yours', name: 'Yours', part: 'skills' }] },
   { name: 'Apps', Icon: AppWindowIcon, places: [{ id: 'apps', name: 'Apps', needs: 'mcp_editing' }] },
@@ -41,7 +44,7 @@ export const SECTIONS: Section[] = [
   { name: 'Tests', Icon: FlaskConicalIcon, places: [{ id: 'tests', name: 'Tests', needs: 'agent_editing' }] },
   { name: 'Jobs', Icon: AlarmClockIcon, places: [{ id: 'jobs', name: 'Jobs', view: 'Scheduled', part: 'jobs' }, { id: 'away', name: 'While you were away', part: 'away' }] },
   { name: 'Library', Icon: LibraryIcon, places: [
-    { id: 'folder', name: 'Files', part: 'folder' }, { id: 'notes', name: 'Notes', part: 'notes' }, { id: 'todos', name: 'To-dos', part: 'todos' }, { id: 'projects', name: 'Projects', part: 'projects' }, { id: 'media', name: 'Media' }, { id: 'watch', name: 'Watch' }] },
+    { id: 'folder', name: 'Files', part: 'folder' }, { id: 'notes', name: 'Notes', part: 'notes' }, { id: 'todos', name: 'To-dos', part: 'todos' }, { id: 'media', name: 'Media' }, { id: 'watch', name: 'Watch' }] },
 ];
 /** The pages of a section that are there for this person. Jobs that were done while one was away are nothing without jobs. */
 export function usePlaces() {

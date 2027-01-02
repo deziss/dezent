@@ -4,6 +4,7 @@ import type { FunctionComponent } from 'react';
 import { why } from '@/lib/api';
 import { isSignedOut, useMe } from '@/lib/data';
 import { address, PATHS } from '@/lib/nav';
+import { Assistant, Bots } from '@/parts/bots';
 import { Chat } from '@/parts/chat';
 import { AllChats } from '@/parts/chats';
 import { Folder } from '@/parts/folder';
@@ -39,7 +40,7 @@ const inside = createRoute({ getParentRoute: () => root, id: 'inside', component
 const at = (path: string, component: FunctionComponent) => createRoute({ getParentRoute: () => inside, path, component });
 
 const PAGES: [string, FunctionComponent][] = [
-  ['chats', AllChats], ['jobs', Jobs], ['away', Away],
+  ['assistant', Assistant], ['bots', Bots], ['chats', AllChats], ['jobs', Jobs], ['away', Away],
   ['folder', Folder], ['notes', Notes], ['todos', Todos], ['projects', Projects], ['needs', Needs], ['requests', Requests],
   ['skills', TeamSkills], ['yours', Skills], ['media', Media], ['watch', Watch],
 ];
@@ -58,8 +59,8 @@ export const router = createRouter({
   routeTree: root.addChildren([
     login,
     inside.addChildren([
-      at('/', Chat), at('/chat/$chat', Chat), ...PAGES.map(([page, component]) => at(PATHS[page], component)), at(`${PATHS.media}/$item`, MediaOne), ...studio, testRun,
-      at('/library', () => <Navigate to={PATHS.folder} replace />), at('/settings', Settings), at('/settings/skills', () => <Navigate to={PATHS.yours} replace />), at('/settings/$page', Settings), at('$', Nowhere),
+      at('/', Chat), at('/chat/$chat', Chat), ...PAGES.map(([page, component]) => at(PATHS[page], component)), at(`${PATHS.media}/$item`, MediaOne), at(`${PATHS.bots}/$name`, Bots), at(`${PATHS.projects}/$name`, Projects), ...studio, testRun,
+      at('/library/projects', () => <Navigate to={PATHS.projects} replace />), at('/library', () => <Navigate to={PATHS.folder} replace />), at('/settings', Settings), at('/settings/skills', () => <Navigate to={PATHS.yours} replace />), at('/settings/$page', Settings), at('$', Nowhere),
     ]),
   ]),
 });

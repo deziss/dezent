@@ -1,0 +1,29 @@
+name: Upstream
+
+# Each Monday: is there something new in the projects Dezent learns from? If so, one issue lists it. Nothing is taken over
+# by itself.
+on:
+  schedule: [{cron: "30 3 * * 1"}]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITLE: New in the projects Dezent learns from
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./deploy/upstream.sh > new.md
+      - name: Say it in one issue
+        run: |
+          if [ ! -s new.md ]; then echo "Nothing new." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          cat new.md >> "$GITHUB_STEP_SUMMARY"
+          printf '\nWhat to do with it: see docs/upstream.md.\n' >> new.md
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq "map(select(.title == env.TITLE))[0].number // empty")
+          if [ -n "$open" ]; then gh issue edit "$open" --body-file new.md; else gh issue create --title "$TITLE" --body-file new.md; fi

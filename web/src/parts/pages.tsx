@@ -171,17 +171,26 @@ interface Kinds {
   /** `adds`: the person may write lines of this kind. */
   kinds: { id: string; label: string; adds: boolean; parts: { id: string; label: string }[] }[];
 }
+const within = (project?: string) => (project ? `?binder=${encodeURIComponent(project)}` : '');
+/** What is remembered: of all chats, or of those of one project alone. */
+const useMemory = (project?: string) => useQuery({
+  queryKey: ['memory', project ?? null],
+  queryFn: async () => {
+    const all = await call<Kinds>('/memory');
+    const items = await Promise.all(all.kinds.map(k => call<{ items: Remembered[] }>(`/memory/${k.id}${within(project)}`).then(f => f.items)));
+    return { ...all, kinds: all.kinds.map((k, i) => ({ ...k, items: items[i] })) };
+  },
+});
+export function ProjectMemory({ of }: { of: string }) {
+  const { data, error } = useMemory(of);
+  if (error) return <Empty>{why(error)}</Empty>;
+  if (!data) return <Lines />;
+  return data.kinds.filter(k => k.adds || k.items.length).map(k => <Kind key={k.id} of={k} project={of} />);
+}
 export function Memory() {
   const act = useDo();
   const [open, setOpen] = useState(false);
-  const { data, error } = useQuery({
-    queryKey: ['memory'],
-    queryFn: async () => {
-      const all = await call<Kinds>('/memory');
-      const items = await Promise.all(all.kinds.map(k => call<{ items: Remembered[] }>(`/memory/${k.id}`).then(f => f.items)));
-      return { ...all, kinds: all.kinds.map((k, i) => ({ ...k, items: items[i] })) };
-    },
-  });
+  const { data, error } = useMemory();
   const turn = (what: 'learn' | 'use', on: boolean) => void act(() => call('/memory', { method: 'PATCH', json: { [what]: on } }));
   const n = data?.kinds.reduce((sum, k) => sum + k.items.length, 0) ?? 0;
   if (open)
@@ -206,7 +215,7 @@ export function Memory() {
 }
 
 /** One kind of what is remembered. What the person may tell it, they can also change. */
-function Kind({ of: k }: { of: Kinds['kinds'][0] & { items: Remembered[] } }) {
+function Kind({ of: k, project }: { of: Kinds['kinds'][0] & { items: Remembered[] }; project?: string }) {
   const act = useDo();
   const [edits, setEdits] = useState<string>();
   const two = k.id === 'meanings'; // a word, and what is meant by it
@@ -215,7 +224,7 @@ function Kind({ of: k }: { of: Kinds['kinds'][0] & { items: Remembered[] } }) {
       e.preventDefault();
       const [title, text] = new FormData(e.currentTarget).getAll('words').map(w => String(w).trim());
       const json = two ? { title, text } : was?.title && !was.text ? { title } : { text: title };
-      void act(() => call(`/memory/${k.id}${was ? `/${was.id}` : ''}`, { method: was ? 'PATCH' : 'POST', json })).then(() => setEdits(undefined));
+      void act(() => call(`/memory/${k.id}${was ? `/${was.id}` : ''}${within(project)}`, { method: was ? 'PATCH' : 'POST', json })).then(() => setEdits(undefined));
     }}>
       {(two ? ['Your word, such as: the quay', 'What you mean by it'] : ['Such as: figures in a table, not in sentences']).map((hint, i) => (
         <Field key={hint} name="words" required autoFocus={!i} maxLength={300} aria-label={hint} placeholder={hint} className="h-9 min-w-0 flex-1 basis-48"
@@ -235,7 +244,7 @@ function Kind({ of: k }: { of: Kinds['kinds'][0] & { items: Remembered[] } }) {
             end={
               <>
                 {k.adds && <Icon name={`Change ${i.title || 'it'}`} onClick={() => setEdits(i.id)}><PencilIcon /></Icon>}
-                <Sure name="Forget it" icon={<Trash2Icon />} say="Forget it?" go={() => void act(() => call(`/memory/${k.id}/${i.id}`, { method: 'DELETE' }))} />
+                <Sure name="Forget it" icon={<Trash2Icon />} say="Forget it?" go={() => void act(() => call(`/memory/${k.id}/${i.id}${within(project)}`, { method: 'DELETE' }))} />
               </>
             } />
         ))}</ul>

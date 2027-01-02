@@ -1,6 +1,6 @@
 /** The settings of the frontend (`dezent.config.ts`). */
 export const PARTS = [
-  'needs', 'away', 'jobs', 'projects', 'requests', 'skills', 'todos', 'folder', 'notes', 'memory', 'computer', 'helpers', 'activity', 'board', 'sources', 'voice', 'settings',
+  'assistant', 'bots', 'needs', 'away', 'jobs', 'projects', 'requests', 'skills', 'todos', 'folder', 'notes', 'memory', 'computer', 'helpers', 'activity', 'board', 'sources', 'voice', 'settings',
 ] as const;
 export type PartId = (typeof PARTS)[number];
 
