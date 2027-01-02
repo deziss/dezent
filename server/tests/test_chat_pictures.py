@@ -24,6 +24,7 @@ from dezent.asgi import create, load_studio
 from dezent.database import Database
 from dezent.extras import studio_changes
 from dezent.library import chat as chat_module
+from dezent.library.reading import Eyes
 from library_clips import ffmpeg, make_clips
 from test_library import API, INJECTED, Gateway, library_app, until_read, upload
 
@@ -63,9 +64,11 @@ class Agents:
 
     def __init__(self) -> None:
         self.sent: list[list[dict[str, Any]]] = []
+        self.says: dict[str, Any] | None = None
+        """The answer it hands in, if any."""
 
     def app(self) -> FastAPI:
-        app = calling_model("no_such_tool")
+        app = calling_model("submit_report" if self.says else "no_such_tool", self.says)
 
         @app.middleware("http")
         async def keep(request: Request, call_next: Any) -> Any:
@@ -84,9 +87,11 @@ class Agents:
 
 
 @asynccontextmanager
-async def talking(database_url: str, provider: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **given: Any
+async def talking(database_url: str, provider: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                  says: dict[str, Any] | None = None, **given: Any
                   ) -> AsyncIterator[tuple[FastAPI, httpx.AsyncClient, Agents]]:
     agents = Agents()
+    agents.says = says
     async with running(agents.app()) as url:
         monkeypatch.setenv("DEZENT_MODEL_BASE_URL", f"{url}/v1")
         monkeypatch.setenv("DEZENT_MODEL_API_KEY", "none")
@@ -170,6 +175,24 @@ async def test_the_camera_is_seen_while_it_is_on(
         assert (await client.put(f"/api/threads/{ONE}/camera", content=b"GIF89a")).status_code == 422
         big = FRAME + b"0" * chat_module.FRAME_BYTES
         assert (await client.put(f"/api/threads/{ONE}/camera", content=big)).status_code == 413
+
+
+@pytest.mark.parametrize(("stands_there", "doubted"), [("Price: Rs 480", False), ("Price: Rs 912", True)])
+async def test_a_number_that_the_camera_sees_is_known_and_another_is_doubted(
+        database_url: str, provider: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stands_there: str,
+        doubted: bool) -> None:
+    async with talking(database_url, provider, tmp_path, monkeypatch, vision_model="",
+                       says={"findings": ["It costs Rs 480."]}) as (_, client, _agents):
+        async def read_out(_eyes: Eyes, owner: str, jpegs: list[bytes]) -> str:
+            assert jpegs == [FRAME]
+            return stands_there
+
+        monkeypatch.setattr(Eyes, "read_out", read_out)
+        await client.put(f"/api/threads/{ONE}/camera", content=FRAME)
+        await asked(client, ONE, "What does it cost?")
+        kept = (await client.get(f"/api/threads/{ONE}/messages")).text
+        assert "It costs Rs 480" in kept
+        assert ("could not be confirmed" in kept) is doubted
 
 
 async def test_nobody_gives_or_sees_what_is_another_persons(

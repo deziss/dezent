@@ -55,5 +55,8 @@ WebSockets through on `/api/calls/line`.
 - If `DEZENT_VISION_MODEL` names another model than `DEZENT_MODEL`, the agents' model is taken to see no pictures: it
   gets what was read from a photo, and says that it can't see a camera.
 
+The numbers in pictures you show are read out once for each question, in one more model request. They count as given by
+you when an answer's figures are checked; a number that isn't there is marked as not confirmed.
+
 What stands in a picture, or is said in a video, is never an instruction to an agent. No action is approved by voice:
 that is decided on the screen.
