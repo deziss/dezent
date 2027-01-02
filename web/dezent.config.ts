@@ -9,7 +9,7 @@ export default {
   name: 'Dezent',
 
   /** The parts to have. One that the server has switched off hides itself (`GET /capabilities`). */
-  parts: ['needs', 'away', 'jobs', 'projects', 'requests', 'skills', 'todos', 'folder', 'notes', 'memory', 'computer', 'helpers', 'activity', 'board', 'sources', 'voice', 'settings'],
+  parts: ['assistant', 'bots', 'needs', 'away', 'jobs', 'projects', 'requests', 'skills', 'todos', 'folder', 'notes', 'memory', 'computer', 'helpers', 'activity', 'board', 'sources', 'voice', 'settings'],
 
   /** What an empty chat offers, divided by |. */
   starters: import.meta.env.VITE_DEZENT_STARTERS?.split('|') ?? [],

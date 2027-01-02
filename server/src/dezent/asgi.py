@@ -20,6 +20,7 @@ from dezent.bench.running import Bench
 from dezent.bench.store import Store
 from dezent.database import Database
 from dezent.extras import studio_changes
+from dezent.jobs import Jobs, job_routes
 from dezent.library.chat import ChatPictures, chat_picture_routes
 from dezent.library.routes import library_routes
 from dezent.library.service import Library
@@ -60,6 +61,7 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
     provider = None if settings.login == "dev" else Provider(
         settings.oidc_issuer, settings.oidc_client_id, settings.oidc_client_secret, f"{settings.url}/auth/callback",
         trust_email=settings.oidc_trust_email)
+    jobs = Jobs(keystone)  # before the server is made, which works with the one that is there
     api = create_app(keystone, auth=auth)
     people_routes(api, auth)
     bench = Bench(keystone, Store(db))
@@ -110,6 +112,7 @@ def create(settings: Settings, keystone: Keystone | None = None) -> FastAPI:
         """In place of keystone's, which names the agents to people who are not signed in."""
         return {"status": "ok"}
 
+    job_routes(app, jobs)
     skill_routes(app, api, auth)  # before the mount: `/api/skills/starters` is not a skill's id
     app.mount("/api", api)
     if settings.web is not None:

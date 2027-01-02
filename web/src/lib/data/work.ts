@@ -36,6 +36,8 @@ export interface Job {
   id: string;
   name: string;
   goal: string;
+  /** The agent that does it. */
+  entry: string;
   state: string;
   runs: string;
   trouble: string | null;
@@ -47,7 +49,7 @@ export interface Job {
   tell: 'changes' | 'always';
   /** It may ask the person, and waits for the answer. */
   asks: boolean;
-  trigger: { kind: string; schedule?: Schedule };
+  trigger: { kind: string; schedule?: Schedule; at?: string };
   can: string[];
 }
 /** When something is done again. */

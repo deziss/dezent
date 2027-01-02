@@ -114,7 +114,7 @@ Everything is for the person who is signed in. Another person's id answers exact
 
 ## The page: Library → Media
 
-The page is at `/library/media`, as the "Media" tab of the Library section beside Files, Notes, To-dos and Projects.
+The page is at `/library/media`, as the "Media" tab of the Library section beside Files, Notes and To-dos.
 An item opens at `/library/media/<id>`; `?at=12` opens a video at its twelfth second. That is the address an agent
 cites, and it opens the page in the app.
 

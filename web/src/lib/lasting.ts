@@ -12,6 +12,23 @@ export type Line<W> = { key: string; at?: string; /** A line with the time stand
   | { call: Ended }
   | { work: W }
 );
+/** The bot whose one lasting chat this is; a chat that was deleted is followed by one with a number. */
+export const botOf = (thread: string) => /^bot-([^-]+)(-\d+)?$/.exec(thread)?.[1];
+/** The lasting chat with the agent of `role: assistant`, which has the name of it (studio/keystone.yaml). */
+export const isAssistant = (thread: string) => /^assistant(-\d+)?$/.test(thread);
+/** Where a lasting chat is read with the news in it; none for any other chat. */
+export const lastingPath = (thread: string) => {
+  const bot = botOf(thread);
+  return bot ? `/own-agents/${bot}/chat` : isAssistant(thread) ? '/assistant' : undefined;
+};
+/** What an agent wrote into another's chat, which begins with who it was. Without a name: whose turn it is in a group. */
+export function wrote(text: string) {
+  const [, name, said] = /^([^:\n]{1,80}): ([\s\S]+)$/.exec(text) ?? [];
+  return name ? { name, said } : undefined;
+}
+export const turnOf = (text: string) => /^(.+) is next$/.exec(text)?.[1];
+/** What one of a group says that has nothing to add: nobody has to read it. */
+export const NOTHING = /^nothing to tell\.?$/i;
 const HOUR = 3_600_000;
 
 export function inOrder<W extends { id: string; created_at: string }>(messages: Message[], calls: Ended[], works: W[]): Line<W>[] {

@@ -1,0 +1,4 @@
+# The projects Dezent learns from, each with the commit that was looked at last. docs/upstream.md says what was taken.
+hsoni0303/keystone-agents 74177765d506acb320b104da861e5b20eff8d2c2
+hsoni0303/keystone-frontend 95140ec4961dee927d67b4311a91d9107cbad27c
+hsoni0303/keystone-travel-demo 139d3a95bef1186b5483c33bdcb79a11fdb09cf1

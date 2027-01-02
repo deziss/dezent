@@ -6,6 +6,7 @@ import { newChat } from '@/lib/chat';
 import { config } from '@/lib/config';
 import { signOut, useChannels, useChats, useMe, useWaiting } from '@/lib/data';
 import { cn } from '@/lib/format';
+import { botOf, isAssistant, lastingPath } from '@/lib/lasting';
 import { go, PATHS, usePlace } from '@/lib/nav';
 import { Chats } from '@/parts/chats';
 import { useFind } from '@/parts/find';
@@ -22,17 +23,18 @@ const FOLDS = 'lg:group-data-folded/side:justify-center lg:group-data-folded/sid
 export const startNew = () => (newChat(), go({ page: 'chat', chat: null, panel: null }));
 
 export function Side({ close, fold }: { close: () => void; fold: () => void }) {
-  const page = usePlace(s => s.page);
+  const { page, chat } = usePlace();
   const places = usePlaces();
   const { data: waits } = useWaiting();
   const { data: channels = [] } = useChannels();
   const { data: chats, error } = useChats();
   const inOne = new Set(channels.flatMap(c => c.chats));
-  const rest = chats?.filter(c => !c.pinned && !inOne.has(c.id)) ?? [];
+  const rest = chats?.filter(c => !c.pinned && !inOne.has(c.id) && !lastingPath(c.id)) ?? [] /* those have a place of their own */;
   const line = (s: Section, more = 0) => {
     const open = places(s);
     if (!open.length) return null;
-    const here = open.some(p => p.id === page) || (s.name === 'Chat' && page === 'chats');
+    const lasting = page === 'chat' && chat ? (isAssistant(chat) ? 'Assistant' : botOf(chat) ? 'Bots' : undefined) : undefined;
+    const here = lasting ? s.name === lasting : open.some(p => p.id === page) || (s.name === 'Chat' && page === 'chats');
     return (
       <Link key={s.name} to={PATHS[open[0].id] ?? '/'} title={s.name} aria-current={here ? 'page' : undefined} className={cn(LINE, FOLDS)} onClick={close}>
         <s.Icon /> <span className={cn('flex-1 truncate', UNFOLDED)}>{s.name}</span>

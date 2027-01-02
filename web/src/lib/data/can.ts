@@ -37,7 +37,7 @@ export const depthChoices = (steps: string[]) => {
 export const useResearch = () => !!useFeatures()?.get('depth')?.steps?.includes(RESEARCH);
 /** What each part needs of the server. */
 const NEEDS: Partial<Record<PartId, string>> = {
-  jobs: 'standing', projects: 'binders', requests: 'requests', skills: 'skills', folder: 'folder', todos: 'todos', notes: 'notes', memory: 'memory', computer: 'computer', board: 'artifacts', voice: 'voice',
+  bots: 'own_agents', jobs: 'standing', projects: 'binders', requests: 'requests', skills: 'skills', folder: 'folder', todos: 'todos', notes: 'notes', memory: 'memory', computer: 'computer', board: 'artifacts', voice: 'voice',
 };
 /** Whether a part is chosen and the server has it. */
 export function useParts() {

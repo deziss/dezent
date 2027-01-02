@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     search_url: str = ""
     """Address of a SearXNG with `json` in its search.formats: `web_search` is given to the assistant when it is set."""
 
+    telegram_token: SecretStr = SecretStr("")
+    """The token of a Telegram bot: people who linked their account ask their agents there (`DEZENT_TELEGRAM_TOKEN`)."""
+    mail_imap: str = ""
+    """The server of people's mailboxes: each connects their own, agents read and draft, only the person sends."""
+    mail_smtp: str = ""
+    """Where mail is sent from; empty: mail is only read."""
+    calendar_url: str = ""
+    """The address of people's calendars (CalDAV); each connects their own."""
+
     fal_key: SecretStr = SecretStr("")
     """A key of fal.ai: `make_media` makes pictures, video, voices, music and sounds with it, after a yes each time."""
     picture_model: str = "google/nano-banana-3"
@@ -124,7 +133,7 @@ class Settings(BaseSettings):
     def main_voice(self) -> str:
         return next(iter(self.voices.values()), self.speech_voice)
 
-    @field_validator("search_url", "speech_url")
+    @field_validator("search_url", "speech_url", "mail_imap", "mail_smtp", "calendar_url")
     @classmethod
     def _address(cls, url: str) -> str:
         return url.strip().rstrip("/")
@@ -157,7 +166,7 @@ class Settings(BaseSettings):
     def _model_address(cls, url: str) -> str:
         return url.strip().rstrip("/")
 
-    @field_validator("fal_key", "speech_key")
+    @field_validator("fal_key", "speech_key", "telegram_token")
     @classmethod
     def _key(cls, key: SecretStr) -> SecretStr:
         return SecretStr(key.get_secret_value().strip())
@@ -191,6 +200,10 @@ class Settings(BaseSettings):
             raise ValueError("DEZENT_URL must be an origin, such as https://dezent.example.org")
         if self.search_url and urlsplit(self.search_url).scheme not in ("http", "https"):
             raise ValueError("DEZENT_SEARCH_URL must be the address of a SearXNG, such as http://searxng:8080")
+        if self.calendar_url and urlsplit(self.calendar_url).scheme != "https":
+            raise ValueError("DEZENT_CALENDAR_URL must be the https address of a CalDAV server")
+        if self.mail_smtp and not self.mail_imap:
+            raise ValueError("DEZENT_MAIL_SMTP needs DEZENT_MAIL_IMAP beside it")
         if urlsplit(self.model_base_url).scheme not in ("http", "https"):
             raise ValueError("DEZENT_MODEL_BASE_URL must be the address of a model server, such as http://gateway:6130/v1")
         if self.speech_url and urlsplit(self.speech_url).scheme not in ("http", "https"):

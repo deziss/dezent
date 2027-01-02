@@ -21,12 +21,36 @@ from dezent.database import Database
 from dezent.extras import UNSPOKEN, studio_changes
 
 FAL_KEY, SPEECH_KEY = "fal-key-of-the-team", "speech-key-of-the-team"
+BOT_TOKEN = "1:bot-token-of-the-team"
 MP3 = b"ID3" + b"0" * 64
 WORDS = "Good morning. The shop is open."
 
 
 def test_nothing_named_changes_nothing(database_url: str) -> None:
-    assert studio_changes(settings_for(database_url, login="dev")) is None
+    assert studio_changes(settings_for(database_url, login="dev", model="gpt-oss")) is None
+
+
+def test_a_quick_look_switches_the_thinking_of_qwen_off_and_sends_others_nothing(database_url: str) -> None:
+    changes = studio_changes(settings_for(database_url, login="dev", model="Qwen3.8", vision_model="seer"))
+    assert changes is not None
+    low = changes["models"]["main"]["effort_params"]["low"]
+    assert low == {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
+    assert set(changes["models"]) == {"main", "library-vision"}
+
+
+def test_mail_and_calendar_are_offered_and_only_drafted_where_it_can_be_sent(database_url: str) -> None:
+    def tools(**given: str) -> set[str]:
+        changes = studio_changes(settings_for(database_url, login="dev", **given))
+        assert changes is not None
+        assert "env:" not in str(changes["connectors"])
+        return set(changes["agents"]["assistant"]["tools"])
+    assert {"search_mail", "read_mail"} <= tools(mail_imap="imap.example.org")
+    assert "draft_mail" not in tools(mail_imap="imap.example.org")
+    assert "draft_mail" in tools(mail_imap="imap.example.org", mail_smtp="smtp.example.org")
+    assert "draft_event" in tools(calendar_url="https://dav.example.org/")
+    for wrong in ({"mail_smtp": "smtp.example.org"}, {"calendar_url": "http://dav.example.org"}):
+        with pytest.raises(ValidationError):
+            settings_for(database_url, login="dev", **wrong)
 
 
 def test_each_service_adds_itself_and_its_tool(database_url: str) -> None:
@@ -53,7 +77,8 @@ def test_voices_come_from_the_teams_own_speech_server_where_there_is_one(databas
 
 
 @pytest.mark.parametrize("given", [
-    {}, {"search_url": "http://searx:8080"}, {"fal_key": FAL_KEY},
+    {}, {"search_url": "http://searx:8080"}, {"fal_key": FAL_KEY}, {"telegram_token": BOT_TOKEN},
+    {"mail_imap": "imap.example.org", "mail_smtp": "smtp.example.org", "calendar_url": "https://dav.example.org/"},
     {"fal_key": FAL_KEY, "speech_url": "http://speech:8000/v1", "speech_key": SPEECH_KEY}])
 def test_the_studio_loads_with_each(
         database_url: str, given: dict[str, str], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,

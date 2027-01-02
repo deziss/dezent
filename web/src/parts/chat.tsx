@@ -9,11 +9,12 @@ import { useShallow } from 'zustand/react/shallow';
 import { useFace } from '@/lib/face';
 import { call } from '@/lib/api';
 import { PAGE, show, useHasBoard } from '@/lib/board';
-import { ask, main, useChat, useJump, useRoom, type Message } from '@/lib/chat';
+import { ask, FROM_A_BOT, main, useChat, useJump, useRoom, type Message } from '@/lib/chat';
 import { config } from '@/lib/config';
-import { firstAgent, useAgents, useCan, useDepths, useDo, useGiven, useParts, useShown, useWaiting, type Given } from '@/lib/data';
+import { firstAgent, useAgents, useCan, useDepths, useDo, useGiven, useLasting, useParts, useShown, useWaiting, type Given } from '@/lib/data';
 import type { MediaItem } from '@/lib/data/media';
 import { cn, count, did, lasted, when, words } from '@/lib/format';
+import { isAssistant, NOTHING, turnOf, wrote } from '@/lib/lasting';
 import { clock } from '@/lib/media';
 import { go } from '@/lib/nav';
 import { crew, type Came, type Run } from '@/lib/run';
@@ -28,6 +29,7 @@ import { DraftCard } from './drafts';
 import { Marked } from './marked';
 import { Progress, Sources } from './research';
 import { showSources } from './sources';
+import { Text } from './text';
 
 export function Chat() {
   const { messages, runs, live, loading, problem, thread, waiting } = useChat(useShallow(s => ({ messages: s.messages, runs: s.runs, live: s.live, loading: s.loading, problem: s.problem, thread: s.thread, waiting: s.waiting })));
@@ -51,11 +53,12 @@ export function Chat() {
     const before = asked[n - 1]?.at ?? '';
     return [m.id, shown?.filter(p => !!m.at && Date.parse(p.given_at) <= Date.parse(m.at) + 1000 && (!before || Date.parse(p.given_at) > Date.parse(before) + 1000)) ?? []];
   })), [asked, shown]);
+  useNews(thread);
   if (!thread) return <Welcome />;
   const last = asked.at(-1);
   return (
     <Log grows={waiting.length} turn={asked.length} loading={loading} className="max-w-[48rem] gap-6 pt-4">
-      {loading ? <Lines n={4} /> : problem ? <Empty>{problem}</Empty> : messages.map(m => {
+      {loading ? <Lines n={4} /> : problem ? <Empty>{problem}</Empty> : !messages.length ? <First thread={thread} /> : messages.map(m => {
         if (m.news) return <News key={m.id} of={m} />;
         if (m.role !== 'user') return null;
         return <Turn key={m.id} question={m} answer={answerTo(messages, m)} run={runs[m.id]} live={live?.question === m.id} last={m === last} files={files.get(m.id)!} pictures={pictures.get(m.id)!} />;
@@ -114,6 +117,37 @@ export function Log({ grows, turn, loading, className, children }: { grows: numb
     </div>
   );
 }
+/** What came into a lasting chat and was not asked for here: news of a job, or what another bot wrote. Once shown, news counts as seen. */
+function useNews(thread: string | null) {
+  const data = useLasting(thread);
+  const { useIt, read } = useRoom();
+  useEffect(() => {
+    const now = useIt.getState();
+    if (!data || now.thread !== data.thread_id || now.live || now.loading) return;
+    if (data.running) void read(now.thread).catch(() => {});
+    else if (data.messages.length > now.messages.length) useIt.setState({ messages: data.messages });
+    const ids = data.messages.filter(m => m.news?.seen === false).map(m => m.news!.id);
+    if (ids.length) void call('/standing/news/seen', { json: { ids } }).catch(() => {});
+  }, [data, useIt, read]);
+}
+/** A lasting chat where nothing was said yet. */
+function First({ thread }: { thread: string }) {
+  const own = useChat(s => s.own?.name);
+  const say = isAssistant(thread) ? 'This chat stays. Longer work goes on in the background, and what came of it is told here.'
+    : own ? `${own} has this one chat with you. What it does by itself is told here too.` : '';
+  return <Empty>{say}</Empty>;
+}
+/** One bot wrote to another, or to the assistant: one line that opens. Whose turn it is in a group needs no words. */
+function Wrote({ text }: { text: string }) {
+  const it = wrote(text);
+  if (!it) return null;
+  return (
+    <details className="justify-self-center text-center text-[12.5px] text-quiet">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1 hover:bg-soft [&::-webkit-details-marker]:hidden">Message from <Figure of={it.name} still size={16} /> <span className="text-ink">{it.name}</span></summary>
+      <div className="answer mx-auto max-w-md pt-1 text-left wrap-anywhere"><Text>{it.said}</Text></div>
+    </details>
+  );
+}
 const answerTo = (all: Message[], question: Message) => {
   const next = all.slice(all.indexOf(question) + 1).find(m => !m.news);
   return next?.role === 'assistant' ? next : undefined;
@@ -167,12 +201,14 @@ const Turn = memo(function Turn({ question, answer, run, live, last, files, pict
   const [edit, setEdit] = useState<string>();
   const redo = (words: string, depth?: string) => (setEdit(undefined), void act(() => again(question.id, words, depth)));
   const { quote, text: said } = quoted(question.content);
+  const from = question.name === FROM_A_BOT;
+  const who = answer?.name ?? (from ? turnOf(question.content) : undefined);
   const once = last && !busy && (depths.length
     ? <Menu align="start" choices={[{ say: 'As before', go: () => redo(question.content) }, ...depths.map(d => ({ say: words(d), go: () => redo(question.content, d) }))]}><Icon name="Answer again" className="size-8"><RotateCcwIcon /></Icon></Menu>
     : <Icon name="Answer again" className="size-8" onClick={() => redo(question.content)}><RotateCcwIcon /></Icon>);
   return (
-    <article ref={place} data-turn={question.id} data-answer={answer?.id} className="grid grid-cols-1 gap-4">
-      {edit === undefined ? (
+    <article ref={place} data-turn={question.id} data-answer={answer?.id} className={cn('grid grid-cols-1 gap-4', from && text && NOTHING.test(text) && 'hidden')}>
+      {from ? <Wrote text={question.content} /> : edit === undefined ? (
         <div className="group grid max-w-[85%] justify-items-end gap-1 justify-self-end">
           {pictures.length > 0 && <ul aria-label="Pictures of this question" className="flex flex-wrap justify-end gap-1.5">{pictures.map(p => <li key={p.id}><Shown of={p} /></li>)}</ul>}
           {files.length > 0 && <ul aria-label="Files of this question" className="flex flex-wrap justify-end gap-1.5">{files.map(f => (
@@ -200,7 +236,7 @@ const Turn = memo(function Turn({ question, answer, run, live, last, files, pict
           {live && !s.read && <span className="justify-self-end px-2 pt-1 text-[12.5px] text-quiet">It reads this after its current step</span>}
         </p>
       ))}
-      {run && <Work run={run} live={live} />}
+      {run ? <Work run={run} live={live} who={who} /> : who && <span className="flex h-8 items-center gap-2.5 font-medium"><Figure of={who} mood="done" size={28} />{who}</span>}
       {live && run && !run.research && !text && <Lately run={run} />}
       {live && run?.research && !text && <Progress of={run.research} />}
       {live && <Wanted />}
@@ -276,7 +312,7 @@ export function CameOf({ it }: { it: Came }) {
       );
     case 'agent':
       return (
-        <Line icon={<BotIcon />} end={undefined}>
+        <Line icon={<BotIcon />} end={has('bots') && it.how !== 'deleted' && <Button small onClick={() => go({ page: 'bots' })}>See your bots</Button>}>
           {it.name} {MADE[it.how]}.
         </Line>
       );
@@ -317,11 +353,12 @@ export function Broke({ question, run }: { question: Message; run?: Run }) {
 }
 
 /** While it works: what it does now, and for how long. Afterwards: what it took, and the way to each step. */
-function Work({ run, live }: { run: Run; live: boolean }) {
+function Work({ run, live, who }: { run: Run; live: boolean; /** Who of a group answers. */ who?: string }) {
   const now = useNow(live);
   const has = useParts();
   const helpers = crew(run).length;
-  const face = useFace();
+  const openFace = useFace();
+  const face = who ? { of: who, name: who } : openFace;
   const busy = run.steps.some(s => s.ended === undefined) || crew(run).some(h => h.state === 'working');
   const open = () => go({ panel: 'activity' });
   if (live)

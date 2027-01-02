@@ -1,6 +1,6 @@
 /* The pages around the chats: what waits, what was done meanwhile, jobs, to-dos, notes and memory. */
 import {
-  AlarmClockIcon, EllipsisIcon, CheckIcon, CircleCheckIcon, CirclePauseIcon, ClockIcon, LoaderIcon, MessageSquareIcon, PauseIcon,
+  AlarmClockIcon, CheckIcon, CircleCheckIcon, ClockIcon, LoaderIcon, MessageSquareIcon, PauseIcon,
   PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon,
   PencilIcon,
 } from 'lucide-react';
@@ -8,11 +8,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { call, why } from '@/lib/api';
 import {
-  useDo, useJobs, useTodos, useWaiting, type Activity, type Job, type Remembered, type Went, type Waits,
+  useDo, useJobs, useTodos, useWaiting, type Activity, type Remembered, type Went, type Waits,
 } from '@/lib/data';
-import { count, here, when } from '@/lib/format';
+import { count, when } from '@/lib/format';
 import { go, toChat } from '@/lib/nav';
-import { Button, Empty, Field, Icon, Lines, Menu, OnOff, Page, Row, Section, Sure } from '@/ui';
+import { Button, Empty, Field, Icon, Lines, OnOff, Page, Row, Section, Sure } from '@/ui';
 import { sure } from '@/ui/ask';
 import { DraftCard } from './drafts';
 import { Text } from './text';
@@ -108,56 +108,6 @@ export interface Trial {
   text: string;
   error: string | null;
 }
-export function Jobs() {
-  const { data, error } = useJobs();
-  return (
-    <Page title="Jobs">
-      {error ? <Empty>{why(error)}</Empty> : !data ? <Lines /> : !data.length ? <Empty><AlarmClockIcon className="mx-auto mb-3 size-6" />No jobs yet.</Empty> : <JobList of={data} />}
-    </Page>
-  );
-}
-const SAYS: Record<string, string> = { proposed: 'Suggested', paused: 'Paused', done: 'Finished', ended: 'Finished' };
-export function JobList({ of }: { of: Job[] }) {
-  const [trial, setTrial] = useState<{ of: string; found?: Trial }>();
-  const [open, setOpen] = useState<string>();
-  const act = useDo();
-  const tryOut = async (j: Job) => {
-    setTrial({ of: j.id });
-    const found = await act(() => call<Trial>(`/standing/${j.id}/try`, { method: 'POST' }));
-    setTrial(found && { of: j.id, found });
-  };
-  const post = (j: Job, what: string, say?: string) => void act(() => call(`/standing/${j.id}/${what}`, { method: 'POST' }), say);
-  const remove = async (j: Job) => (await sure(`Delete “${j.name}”?`, 'It stops for good.')) && act(() => call(`/standing/${j.id}`, { method: 'DELETE' }));
-  return (
-    <ul>
-      {of.map(j => (
-        <Row
-          key={j.id}
-          icon={j.state === 'paused' ? <CirclePauseIcon /> : <AlarmClockIcon />}
-          title={j.name}
-          say={<>{[SAYS[j.state], here(j.runs), j.trouble].filter(Boolean).join(', ')}
-            {(open === j.id || j.state === 'proposed') && <span className="rise block pt-1.5 text-ink">{j.goal}{j.next_at && <span className="block pt-1 text-quiet">Next {when(j.next_at)}</span>}</span>}</>}
-          under={trial?.of === j.id && <Tried of={trial.found} />}
-          go={() => setOpen(open === j.id ? undefined : j.id)}
-          end={
-            <>
-              {j.can.includes('confirm') && <Button small look="solid" onClick={() => post(j, 'confirm', 'It runs from now on.')}>Start it</Button>}
-              <Menu choices={[
-                ...(j.thread_id && j.last_run_at ? [{ say: 'Open its chat', go: () => toChat(j.thread_id!) }] : []),
-                ...(j.can.includes('try') ? [{ say: 'Try it out', go: () => void tryOut(j) }] : []),
-                ...(j.can.includes('run') ? [{ say: 'Run it now', go: () => post(j, 'run', 'It has begun.') }] : []),
-                ...(j.can.includes('pause') ? [{ say: 'Pause', go: () => post(j, 'pause') }] : []),
-                ...(j.can.includes('resume') ? [{ say: 'Go on', go: () => post(j, 'resume') }] : []),
-                { say: 'Delete', bad: true, go: () => void remove(j) },
-              ]}><Icon name={`More for ${j.name}`}><EllipsisIcon /></Icon></Menu>
-            </>
-          }
-        />
-      ))}
-    </ul>
-  );
-}
-
 /** What came of trying it out; without it, that this goes on. */
 export const Tried = ({ of }: { of?: Trial }) => (
   <div role="status" className="rise answer my-1.5 border-l-2 pl-3 text-ink">
@@ -221,17 +171,26 @@ interface Kinds {
   /** `adds`: the person may write lines of this kind. */
   kinds: { id: string; label: string; adds: boolean; parts: { id: string; label: string }[] }[];
 }
+const within = (project?: string) => (project ? `?binder=${encodeURIComponent(project)}` : '');
+/** What is remembered: of all chats, or of those of one project alone. */
+const useMemory = (project?: string) => useQuery({
+  queryKey: ['memory', project ?? null],
+  queryFn: async () => {
+    const all = await call<Kinds>('/memory');
+    const items = await Promise.all(all.kinds.map(k => call<{ items: Remembered[] }>(`/memory/${k.id}${within(project)}`).then(f => f.items)));
+    return { ...all, kinds: all.kinds.map((k, i) => ({ ...k, items: items[i] })) };
+  },
+});
+export function ProjectMemory({ of }: { of: string }) {
+  const { data, error } = useMemory(of);
+  if (error) return <Empty>{why(error)}</Empty>;
+  if (!data) return <Lines />;
+  return data.kinds.filter(k => k.adds || k.items.length).map(k => <Kind key={k.id} of={k} project={of} />);
+}
 export function Memory() {
   const act = useDo();
   const [open, setOpen] = useState(false);
-  const { data, error } = useQuery({
-    queryKey: ['memory'],
-    queryFn: async () => {
-      const all = await call<Kinds>('/memory');
-      const items = await Promise.all(all.kinds.map(k => call<{ items: Remembered[] }>(`/memory/${k.id}`).then(f => f.items)));
-      return { ...all, kinds: all.kinds.map((k, i) => ({ ...k, items: items[i] })) };
-    },
-  });
+  const { data, error } = useMemory();
   const turn = (what: 'learn' | 'use', on: boolean) => void act(() => call('/memory', { method: 'PATCH', json: { [what]: on } }));
   const n = data?.kinds.reduce((sum, k) => sum + k.items.length, 0) ?? 0;
   if (open)
@@ -256,7 +215,7 @@ export function Memory() {
 }
 
 /** One kind of what is remembered. What the person may tell it, they can also change. */
-function Kind({ of: k }: { of: Kinds['kinds'][0] & { items: Remembered[] } }) {
+function Kind({ of: k, project }: { of: Kinds['kinds'][0] & { items: Remembered[] }; project?: string }) {
   const act = useDo();
   const [edits, setEdits] = useState<string>();
   const two = k.id === 'meanings'; // a word, and what is meant by it
@@ -265,7 +224,7 @@ function Kind({ of: k }: { of: Kinds['kinds'][0] & { items: Remembered[] } }) {
       e.preventDefault();
       const [title, text] = new FormData(e.currentTarget).getAll('words').map(w => String(w).trim());
       const json = two ? { title, text } : was?.title && !was.text ? { title } : { text: title };
-      void act(() => call(`/memory/${k.id}${was ? `/${was.id}` : ''}`, { method: was ? 'PATCH' : 'POST', json })).then(() => setEdits(undefined));
+      void act(() => call(`/memory/${k.id}${was ? `/${was.id}` : ''}${within(project)}`, { method: was ? 'PATCH' : 'POST', json })).then(() => setEdits(undefined));
     }}>
       {(two ? ['Your word, such as: the quay', 'What you mean by it'] : ['Such as: figures in a table, not in sentences']).map((hint, i) => (
         <Field key={hint} name="words" required autoFocus={!i} maxLength={300} aria-label={hint} placeholder={hint} className="h-9 min-w-0 flex-1 basis-48"
@@ -285,7 +244,7 @@ function Kind({ of: k }: { of: Kinds['kinds'][0] & { items: Remembered[] } }) {
             end={
               <>
                 {k.adds && <Icon name={`Change ${i.title || 'it'}`} onClick={() => setEdits(i.id)}><PencilIcon /></Icon>}
-                <Sure name="Forget it" icon={<Trash2Icon />} say="Forget it?" go={() => void act(() => call(`/memory/${k.id}/${i.id}`, { method: 'DELETE' }))} />
+                <Sure name="Forget it" icon={<Trash2Icon />} say="Forget it?" go={() => void act(() => call(`/memory/${k.id}/${i.id}${within(project)}`, { method: 'DELETE' }))} />
               </>
             } />
         ))}</ul>
