@@ -11,12 +11,13 @@ import { Media } from '@/parts/media';
 import { MediaOne } from '@/parts/media-one';
 import { Login } from '@/parts/login';
 import { Notes } from '@/parts/notes';
-import { Away, Jobs, Needs, Todos } from '@/parts/pages';
+import { Away, Needs, Todos } from '@/parts/pages';
 import { Projects } from '@/parts/projects';
 import { Requests } from '@/parts/requests';
 import { Skills, TeamSkills } from '@/parts/skills';
 import { Watch } from '@/parts/watch';
 import { Settings } from '@/shell/settings';
+import { Jobs } from '@/studio/jobs';
 import { Shell } from '@/shell/shell';
 import { Button, Empty } from '@/ui';
 

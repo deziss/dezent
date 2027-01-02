@@ -51,7 +51,8 @@ skills: {}
 shares: {days: 14}
 notices: {}
 channels: {open_threads: allow, tell_when_done: true}
-standing: {min_minutes: 15, try_run: true}
+standing: {min_minutes: 15, try_run: true, webhooks: true}
+brief: {}                                 # who wants one gets a short message each morning
 own_agents: {entry: assistant}
 spending: {}
 approvals: {from_chat: true}

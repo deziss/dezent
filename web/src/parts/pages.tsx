@@ -1,6 +1,6 @@
 /* The pages around the chats: what waits, what was done meanwhile, jobs, to-dos, notes and memory. */
 import {
-  AlarmClockIcon, EllipsisIcon, CheckIcon, CircleCheckIcon, CirclePauseIcon, ClockIcon, LoaderIcon, MessageSquareIcon, PauseIcon,
+  AlarmClockIcon, CheckIcon, CircleCheckIcon, ClockIcon, LoaderIcon, MessageSquareIcon, PauseIcon,
   PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon,
   PencilIcon,
 } from 'lucide-react';
@@ -8,11 +8,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { call, why } from '@/lib/api';
 import {
-  useDo, useJobs, useTodos, useWaiting, type Activity, type Job, type Remembered, type Went, type Waits,
+  useDo, useJobs, useTodos, useWaiting, type Activity, type Remembered, type Went, type Waits,
 } from '@/lib/data';
-import { count, here, when } from '@/lib/format';
+import { count, when } from '@/lib/format';
 import { go, toChat } from '@/lib/nav';
-import { Button, Empty, Field, Icon, Lines, Menu, OnOff, Page, Row, Section, Sure } from '@/ui';
+import { Button, Empty, Field, Icon, Lines, OnOff, Page, Row, Section, Sure } from '@/ui';
 import { sure } from '@/ui/ask';
 import { DraftCard } from './drafts';
 import { Text } from './text';
@@ -108,56 +108,6 @@ export interface Trial {
   text: string;
   error: string | null;
 }
-export function Jobs() {
-  const { data, error } = useJobs();
-  return (
-    <Page title="Jobs">
-      {error ? <Empty>{why(error)}</Empty> : !data ? <Lines /> : !data.length ? <Empty><AlarmClockIcon className="mx-auto mb-3 size-6" />No jobs yet.</Empty> : <JobList of={data} />}
-    </Page>
-  );
-}
-const SAYS: Record<string, string> = { proposed: 'Suggested', paused: 'Paused', done: 'Finished', ended: 'Finished' };
-export function JobList({ of }: { of: Job[] }) {
-  const [trial, setTrial] = useState<{ of: string; found?: Trial }>();
-  const [open, setOpen] = useState<string>();
-  const act = useDo();
-  const tryOut = async (j: Job) => {
-    setTrial({ of: j.id });
-    const found = await act(() => call<Trial>(`/standing/${j.id}/try`, { method: 'POST' }));
-    setTrial(found && { of: j.id, found });
-  };
-  const post = (j: Job, what: string, say?: string) => void act(() => call(`/standing/${j.id}/${what}`, { method: 'POST' }), say);
-  const remove = async (j: Job) => (await sure(`Delete “${j.name}”?`, 'It stops for good.')) && act(() => call(`/standing/${j.id}`, { method: 'DELETE' }));
-  return (
-    <ul>
-      {of.map(j => (
-        <Row
-          key={j.id}
-          icon={j.state === 'paused' ? <CirclePauseIcon /> : <AlarmClockIcon />}
-          title={j.name}
-          say={<>{[SAYS[j.state], here(j.runs), j.trouble].filter(Boolean).join(', ')}
-            {(open === j.id || j.state === 'proposed') && <span className="rise block pt-1.5 text-ink">{j.goal}{j.next_at && <span className="block pt-1 text-quiet">Next {when(j.next_at)}</span>}</span>}</>}
-          under={trial?.of === j.id && <Tried of={trial.found} />}
-          go={() => setOpen(open === j.id ? undefined : j.id)}
-          end={
-            <>
-              {j.can.includes('confirm') && <Button small look="solid" onClick={() => post(j, 'confirm', 'It runs from now on.')}>Start it</Button>}
-              <Menu choices={[
-                ...(j.thread_id && j.last_run_at ? [{ say: 'Open its chat', go: () => toChat(j.thread_id!) }] : []),
-                ...(j.can.includes('try') ? [{ say: 'Try it out', go: () => void tryOut(j) }] : []),
-                ...(j.can.includes('run') ? [{ say: 'Run it now', go: () => post(j, 'run', 'It has begun.') }] : []),
-                ...(j.can.includes('pause') ? [{ say: 'Pause', go: () => post(j, 'pause') }] : []),
-                ...(j.can.includes('resume') ? [{ say: 'Go on', go: () => post(j, 'resume') }] : []),
-                { say: 'Delete', bad: true, go: () => void remove(j) },
-              ]}><Icon name={`More for ${j.name}`}><EllipsisIcon /></Icon></Menu>
-            </>
-          }
-        />
-      ))}
-    </ul>
-  );
-}
-
 /** What came of trying it out; without it, that this goes on. */
 export const Tried = ({ of }: { of?: Trial }) => (
   <div role="status" className="rise answer my-1.5 border-l-2 pl-3 text-ink">
