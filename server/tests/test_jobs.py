@@ -6,15 +6,19 @@ import asyncio
 import hashlib
 import hmac
 import json
-from collections.abc import AsyncIterator
+import secrets
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
+import psycopg
 import pytest
 from fastapi import FastAPI
 from keystone.testing.serving import running
+from psycopg import sql
 
-from conftest import browser, calling_model, settings_for
+from conftest import KEY, SERVER, browser, calling_model, settings_for
 from dezent.asgi import create
 from dezent.database import Database
 from dezent.jobs import meets, without_links
@@ -22,6 +26,19 @@ from dezent.jobs import meets, without_links
 FAILED = {"action": "completed", "workflow_run": {"name": "CI", "conclusion": "failure", "id": 7,
                                                   "html_url": "https://example.org/run/7",
                                                   "jobs_url": "https://api.example.org/jobs"}}
+
+
+@pytest.fixture(scope="module")
+def database_url() -> Iterator[str]:
+    """Its own: the other tests' apps would take jobs due in theirs, and no model answers them."""
+    name = f"dezent_jobs_{secrets.token_hex(6)}"
+    with psycopg.connect(SERVER, autocommit=True) as conn, pytest.MonkeyPatch.context() as env:
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        url = urlsplit(SERVER)._replace(path=f"/{name}").geturl()
+        env.setenv("DEZENT_DATABASE_URL", url)
+        env.setenv("DEZENT_SECRET_KEY", KEY)
+        yield url
+        conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 @pytest.fixture(scope="module")
