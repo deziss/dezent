@@ -17,6 +17,8 @@ yourself. It asks other search engines and gives the answers to the assistant, w
    DEZENT_SEARCH_URL=http://searxng:8080
    ```
 
+   With `compose.local.yaml`, the address is `http://127.0.0.1:7435`.
+
 3. Restart Dezent (`docker compose up -d`). The assistant now has `web_search`.
 
 The SearXNG runs with no port of its own: only Dezent reaches it. Its settings are in
