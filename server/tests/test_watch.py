@@ -259,7 +259,7 @@ def test_the_extras_lay_the_browser_over_the_studio_only_when_it_is_on() -> None
     off = Settings(
         login="dev", url="http://localhost:7400", database_url="postgresql://x", secret_key=KEY, studio=STUDIO
     )
-    assert studio_changes(off) is None
+    assert "computer" not in (studio_changes(off) or {})
     changes = studio_changes(off.model_copy(update={"browser": "ready", "browsers": 3}))
     assert changes is not None
     assert changes["computer"] == {

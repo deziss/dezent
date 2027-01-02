@@ -31,6 +31,7 @@ agents:
     prompt: |
       You help the people of a small team who run their own software. Answer in a few plain sentences, the answer first.
       Say so when you can't look something up, and never guess at the state of a system.
+      A report goes into the answer itself, as long as it needs to be. Make a document of it only when they ask for a file.
     tools: [query, calculate, fetch_page, read_attachment, make_artifact, propose_standing_agent, open_thread,
             work_status, follow_up, change_work, add_todo, todos, report_todo, change_todo, read_notes, save_data,
             save_text, change_text, open_file, list_files, skill, keep_skill, make_agent, change_agent, message_agent,
