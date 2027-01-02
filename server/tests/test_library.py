@@ -518,7 +518,7 @@ async def test_export_estimate_and_wiping_the_library(
         exported = (await client.get(f"{API}/export")).json()["items"]
         assert exported[0]["details"]["title"] == "Stand-in title"
         estimate = await client.post(f"{API}/estimate", json={"pictures": 2, "videos": [12, 8]})
-        assert estimate.json() == {"requests": 2 + (1 + 1 + 1) * 2}
+        assert estimate.json() == {"requests": 2 + (6 + 1 + 1) + (4 + 1 + 1)}  # a new frame each half second, by fours
         refused = await client.request("DELETE", f"{API}/items", json={"confirm": "yes"})
         assert refused.status_code == 422
         wiped = await client.request("DELETE", f"{API}/items", json={"confirm": "delete all"})

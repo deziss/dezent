@@ -39,12 +39,21 @@ EVERY_S = 10.0
 SAMPLE_FPS = 2
 BACK_S = (0.5, 30.0)
 """How far back a frame is looked for, where none begins at the very moment."""
-GRID = (32, 18)
-"""Each sample of a video is this small, in grey: enough to see a change of scene and to make a hash from."""
+GRID = (64, 36)
+"""Each sample of a video is this small, in grey: enough to see a change of scene, or of a line of text in it."""
 CHANGE = 18.0
 """A mean difference of this many grey levels (of 255) between two samples is a change of scene."""
 NEAR = 5
 """Hash bits that may differ for two frames to count as equal."""
+CELL = 16
+"""A cell of a sample has changed when its grey level did by more than this."""
+CELLS = 20
+"""This many changed cells (of 2304) are something new in the same scene, such as another line of text: about one short
+word of a caption."""
+GAP_S = 1.5
+"""Something new in the same scene is looked at no sooner than this after the frame before it."""
+MOVING_S = 3.0
+"""The same where the picture never stands still: text over moving pictures is seen if it stays this long."""
 PIECE_S = 30.0
 CUT_S = 25.0
 """A piece of sound is cut at a quiet place from this long."""
@@ -241,25 +250,46 @@ def _differs(a: bytes, b: bytes) -> float:
     return float(np.abs(np.frombuffer(a, np.uint8).astype(np.int16) - np.frombuffer(b, np.uint8)).mean())
 
 
+def _cells(a: bytes, b: bytes) -> int:
+    """How many cells differ. Another text on the same ground changes few of them, and the mean hardly at all."""
+    return int((np.abs(np.frombuffer(a, np.uint8).astype(np.int16) - np.frombuffer(b, np.uint8)) > CELL).sum())
+
+
+def _spread(moments: list[int], room: int) -> list[int]:
+    """At most `room` of them, evenly."""
+    if len(moments) <= room:
+        return moments
+    return [moments[round(k * (len(moments) - 1) / max(1, room - 1))] for k in range(room)]
+
+
 def pick_frames(found: Sequence[bytes]) -> list[float]:
     """The moments, in seconds, of the frames to read: each change of scene, and one at least every EVERY_S seconds;
-    a frame near-equal to the one kept before it is left out; at most FRAMES, spread evenly when there are more."""
+    a frame near-equal to the one kept before it is left out. Then, in the room that is left up to FRAMES, what is new
+    within a scene, such as the next slide or caption on the same ground: as soon as it stands still, or every MOVING_S
+    while the picture moves."""
     if not found:
         return []
-    candidates = {0}
-    candidates.update(i for i in range(1, len(found)) if _differs(found[i], found[i - 1]) > CHANGE)
     step = round(EVERY_S * SAMPLE_FPS)
-    candidates.update(range(0, len(found), step))
-    kept: list[int] = []
-    last: tuple[int, bytes] | None = None
-    for i in sorted(candidates):
-        digest = _hash(found[i])
-        if last is None or bin(digest ^ last[0]).count("1") > NEAR or _differs(found[i], last[1]) > CHANGE:
-            kept.append(i)
-            last = (digest, found[i])
-    if len(kept) > FRAMES:
-        kept = [kept[round(k * (len(kept) - 1) / (FRAMES - 1))] for k in range(FRAMES)]
-    return [i / SAMPLE_FPS for i in kept]
+    gap, moving = round(GAP_S * SAMPLE_FPS), round(MOVING_S * SAMPLE_FPS)
+    scenes: list[int] = []
+    news: list[int] = []
+    last = 0  # the last scene, which the next one is compared with
+    seen = 0  # the last frame of either kind, which something new is compared with
+    for i in range(len(found)):
+        cut = i == 0 or _differs(found[i], found[i - 1]) > CHANGE
+        if cut or i % step == 0:
+            bits = bin(_hash(found[i]) ^ _hash(found[last])).count("1")
+            if i == 0 or bits > NEAR or _differs(found[i], found[last]) > CHANGE:
+                scenes.append(i)
+                last = seen = i
+                continue
+        if i - seen < gap or _cells(found[i], found[seen]) < CELLS:
+            continue
+        if i - seen >= moving or i + 1 == len(found) or _cells(found[i], found[i + 1]) < CELLS:
+            news.append(i)
+            seen = i
+    scenes = _spread(scenes, FRAMES)
+    return [i / SAMPLE_FPS for i in sorted(scenes + _spread(news, FRAMES - len(scenes)))]
 
 
 async def frame(path: Path, at: float, out: Path, side: int = SIDE) -> Path:
